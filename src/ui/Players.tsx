@@ -4,20 +4,20 @@ import { CARDS } from '../engine/cards';
 import { tagCount } from '../engine/helpers';
 import { score } from '../engine/queries';
 import { LEVEL_LABEL, RES_LABEL, signed } from './format';
-import { ResIcon, TagIcon, TrIcon } from './Icons';
-import { CardArt } from './CardArt';
+import { TagIcon, TrIcon } from './Icons';
+import { CardPicture, Crest, Token } from './Art';
 import { Num } from './Fx';
 
-export function ResourceGrid({ s, pid }: { s: GameState; pid: number }) {
+export function ResourceGrid({ s, pid, token = 24 }: { s: GameState; pid: number; token?: number }) {
   const p = s.players[pid];
   return (
     <div className="res-grid">
       {RESOURCES.map((r: Res) => (
         <div key={r} className={`res res-${r}`} title={`${RES_LABEL[r]}: ${p.res[r]} in stock, ${signed(r === 'mc' ? p.prod.mc : p.prod[r])} production`}>
-          <ResIcon r={r} size={16} />
+          <Token r={r} size={token} />
           <span className="res-name">{RES_LABEL[r]}</span>
           <b><Num value={p.res[r]} /></b>
-          <small className="res-prod">{p.prod[r] > 0 ? '+' : ''}<Num value={p.prod[r]} float={false} /></small>
+          <small className={`res-prod ${p.prod[r] > 0 ? 'up' : p.prod[r] < 0 ? 'down' : ''}`}>{p.prod[r] > 0 ? '+' : ''}<Num value={p.prod[r]} float={false} /></small>
         </div>
       ))}
     </div>
@@ -35,7 +35,7 @@ export function MeBar({ s, pid }: { s: GameState; pid: number }) {
         <span className="mebar-stat" title="Victory points if the game ended now"><b><Num value={sc.total} /></b><small>VP</small></span>
         <span className="mebar-stat" title="Cards in hand"><b>{p.hand.length}</b><small>hand</small></span>
       </div>
-      <ResourceGrid s={s} pid={pid} />
+      <ResourceGrid s={s} pid={pid} token={38} />
     </div>
   );
 }
@@ -49,10 +49,9 @@ export function Players({ s, viewer, onView, queued = [] }: { s: GameState; view
         const acting = s.phase !== 'over' && decider === p.id;
         return (
           <article key={p.id} data-player-id={p.id} className={`player ${acting ? 'acting' : ''} ${p.passed && s.phase === 'action' ? 'passed' : ''}`} style={{ ['--pc' as string]: p.color }}>
+            {p.corp && <span className="player-scene" aria-hidden="true"><CardPicture card={CARDS[p.corp]} /></span>}
             <header className="player-head">
-              <span className="avatar" aria-hidden="true">
-                {p.corp ? <CardArt card={CARDS[p.corp]} className="avatar-art" /> : <span className="swatch" />}
-              </span>
+              <span className="avatar" aria-hidden="true">{p.corp ? <Crest card={CARDS[p.corp]} /> : <span className="swatch" />}</span>
               <div className="player-id">
                 <span className="player-name"><span className="swatch" aria-hidden="true" />{p.name}{viewer === p.id && p.name.trim().toLowerCase() !== 'you' ? ' (you)' : ''}{p.forfeited && <span className="forfeit-tag"> · forfeited</span>}</span>
                 <span className="player-corp">{p.corp ? CARDS[p.corp].name : queued.includes(p.id) ? 'Corporation chosen' : 'Choosing a corporation'}{p.cpu ? `, ${LEVEL_LABEL[p.cpu]}` : ''}</span>

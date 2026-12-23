@@ -26,6 +26,7 @@
 .tile-hit { all: unset; cursor: pointer; display: block; }
 .tile-hit:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .tile-art { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; transition: transform 0.4s ease; }
+.tile-photo { object-fit: cover; object-position: 62% 55%; }
 .tile-hit:hover .tile-art { transform: scale(1.03); }
 .tile-body { padding: 14px 16px 16px; display: grid; gap: 6px; align-content: start; }
 .tile-body h3 { font-size: 1.5rem; }

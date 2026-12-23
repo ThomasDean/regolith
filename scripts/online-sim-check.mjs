@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const url = (process.argv[2] ?? 'http://localhost:5173/') + '#online-sim';
 const out = process.argv[3] ?? '.';
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
 const errors = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 960 } });
 const p = await ctx.newPage();

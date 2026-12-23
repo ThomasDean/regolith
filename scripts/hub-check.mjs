@@ -82,7 +82,7 @@ await p.waitForSelector('.active-list');
 await shot('06-hub-with-game');
 await p.getByRole('button', { name: 'Play Regolith' }).click();
 await p.getByRole('button', { name: 'Start game' }).click();
-await p.waitForSelector('.dialog');
+await p.waitForSelector('.start-view');
 await p.waitForTimeout(400);
 await shot('07-regolith-setup');
 const next = p.locator('.next-game');

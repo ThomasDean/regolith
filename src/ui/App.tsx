@@ -3,6 +3,7 @@ import type { GameState, Level } from '../engine/types';
 import { createGame } from '../engine/game';
 import { Board } from './Board';
 import { Card } from './Card';
+import './theme.css';
 import { Game } from './Game';
 import { CloudPanel } from './Cloud';
 import { Gallery } from './Gallery';
@@ -36,7 +37,12 @@ const OnlineSim = lazy(() => import('./OnlineSim').then((m) => ({ default: m.Onl
 const CPU_NAMES = ['Vesta', 'Ceres', 'Pallas', 'Hygiea', 'Juno'];
 const FAN = ['comet', 'kelp-farming', 'fusion-power', 'birds', 'terraforming-ganymede'];
 
+/** Everything the game draws sits inside .regolith, which carries its theme (theme.css). */
 export function App() {
+  return <div className="regolith"><Screens /></div>;
+}
+
+function Screens() {
   const { params, hash } = useLocation();
   migrateLegacySave();
   const room = roomFromUrl(`/?${params.toString()}`);
@@ -105,16 +111,17 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
   };
   return (
     <div className="menu">
-      <div className="menu-map" aria-hidden="true">
-        <Board s={preview} />
-        <div className="menu-fan">
+      <div className="menu-hero" aria-hidden="true" />
+      <div className="menu-title">
+        <div>
+          <h1>Regolith</h1>
+          <p className="lede">Terraform Mars against friends on one device, or against CPU rivals that build engines of their own.</p>
+        </div>
+        <div className="menu-fan" aria-hidden="true">
           {FAN.map((id, i) => <div key={id} className="fan-card" style={{ ['--k' as string]: i - (FAN.length - 1) / 2 }}><Card id={id} compact still /></div>)}
         </div>
       </div>
       <div className="menu-panel">
-        <h1>Regolith</h1>
-        <p className="lede">Terraform Mars against friends on one device, or against CPU rivals that build engines of their own.</p>
-
         <p className="hub-back"><button type="button" className="linkish" onClick={() => navigate('/')}>← All games</button></p>
         {saved.length > 0 && (
           <section className="resume-list" aria-label="Games in progress on this device">
@@ -181,7 +188,7 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
         </div>
 
         <h2>Map</h2>
-        <BoardPicker board={board} onChange={chooseBoard} />
+        <BoardPicker board={board} onChange={chooseBoard} preview={<Board s={preview} />} />
 
         <h2>Milestones and awards</h2>
         <MAPicker board={board} st={ma} set={setMA} ex={ex} />

@@ -3,7 +3,7 @@ import type { GameState } from '../engine/types';
 import { CARDS } from '../engine/cards';
 import { cardCost, cardVP, requirementsMet } from '../engine/queries';
 import { reqText, resLabel } from './format';
-import { CardArt } from './CardArt';
+import { CardPicture, Crest } from './Art';
 import { TagIcon } from './Icons';
 import { CardFx, ReqFx } from './Symbols';
 import { reqIcons } from './cardFx';
@@ -68,15 +68,14 @@ export function Card({ id, s, pid, resources, compact, selected, dim, onClick, f
       style={index !== undefined ? { ['--i' as string]: index } : undefined}
     >
       <div className="card-art">
-        <CardArt card={c} />
-        {!free && (
-          <span className={`card-cost ${cost < c.cost ? 'discounted' : ''}`} title={cost < c.cost ? `Printed cost ${c.cost}` : 'Cost'}>{cost}</span>
-        )}
-        {c.tags.length > 0 && (
-          <span className="card-tagicons">
-            {c.tags.map((t, i) => <TagIcon key={i} tag={t} size={compact ? 18 : 22} />)}
-          </span>
-        )}
+        <CardPicture card={c} />
+        {c.type === 'corp' && <Crest card={c} />}
+        <span className="card-spine">
+          {!free && (
+            <span className={`card-cost ${cost < c.cost ? 'discounted' : ''}`} title={cost < c.cost ? `Printed cost ${c.cost}` : 'Cost'}>{cost}</span>
+          )}
+          {c.tags.map((t, i) => <TagIcon key={i} tag={t} size={compact ? (c.tags.length > 2 ? 15 : 18) : c.tags.length > 2 ? 19 : 22} />)}
+        </span>
         {vp !== null && <span className="card-vp" title={c.vpText ?? 'Victory points'}>{vp}<small>VP</small></span>}
         {resources !== undefined && c.resource && (
           <span className={`card-res ${resources ? '' : 'zero'}`} title={`${resources} ${resLabel(c.resource, resources)} on this card`}>{resources}<small>{resLabel(c.resource, resources)}</small></span>

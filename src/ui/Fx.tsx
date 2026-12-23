@@ -6,7 +6,7 @@ import type { GameState } from '../engine/types';
 import { CARDS } from '../engine/cards';
 import { maDef } from '../engine/ma';
 import { Card } from './Card';
-import { rng } from './CardArt';
+import { rng } from './scene';
 
 // ---------- setting ----------
 const FX_KEY = 'regolith-fx';

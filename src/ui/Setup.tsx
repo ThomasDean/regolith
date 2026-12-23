@@ -5,6 +5,7 @@ import { BOARD_IDS, BOARDS, type BoardId } from '../engine/board';
 import { AWARDS, BALANCED, MILESTONES, availability, boardMA, conflict, drawMA, maDef, selectionIssues, type Family, type MADef, type MASelection } from '../engine/ma';
 import { EXPANSIONS, type Expansion, type Expansions } from '../engine/types';
 import { EXPANSION_LABEL } from './format';
+import { Pic } from './Art';
 import { HowToPlay } from './HowToPlay';
 
 export interface MAState {
@@ -32,6 +33,9 @@ const EXPANSION_BLURB: Record<Expansion, string> = {
   turmoil: 'Six parties, delegates and a chairman, ruling bonuses and policies, and global events.',
 };
 
+/** A painting that stands for each expansion. */
+const EXPANSION_ART: Record<Expansion, string> = { prelude: 'cards/early-settlement', venus: 'cards/floating-habs', colonies: 'cards/galilean-waystation', turmoil: 'cards/parliament-hall' };
+
 export function ExpansionPicker({ ex, onChange, disabled }: { ex: Expansions; onChange: (ex: Expansions) => void; disabled?: boolean }) {
   const [help, setHelp] = useState(false);
   return (
@@ -39,6 +43,7 @@ export function ExpansionPicker({ ex, onChange, disabled }: { ex: Expansions; on
       <div className="exp-pick" role="group" aria-label="Expansions">
         {EXPANSIONS.map((e) => (
           <label key={e} className={`exp-opt ${ex[e] ? 'on' : ''}`}>
+            <Pic path={EXPANSION_ART[e]} className="exp-pic" />
             <input type="checkbox" checked={!!ex[e]} disabled={disabled} onChange={(ev) => onChange({ ...ex, [e]: ev.target.checked })} />
             <span><b>{EXPANSION_LABEL[e]}</b><small>{EXPANSION_BLURB[e]}</small></span>
           </label>
@@ -50,18 +55,20 @@ export function ExpansionPicker({ ex, onChange, disabled }: { ex: Expansions; on
   );
 }
 
-export function BoardPicker({ board, onChange }: { board: BoardId; onChange: (b: BoardId) => void }) {
+export function BoardPicker({ board, onChange, preview }: { board: BoardId; onChange: (b: BoardId) => void; preview?: React.ReactNode }) {
   const def = BOARDS[board];
   return (
     <div className="board-pick">
       <div className="board-grid" role="radiogroup" aria-label="Map">
         {BOARD_IDS.map((id) => (
           <button key={id} type="button" role="radio" aria-checked={id === board} className={`board-opt ${id === board ? 'on' : ''}`} onClick={() => onChange(id)}>
+            <Pic path={`planets/${id}-thumb`} className="board-globe" />
             <b>{BOARDS[id].name}</b>
             <span>{BOARDS[id].from}</span>
           </button>
         ))}
       </div>
+      {preview && <div className="board-preview" aria-hidden="true">{preview}</div>}
       <p className="board-blurb">{def.blurb}</p>
       <ul className="board-rules">{def.rules.map((r) => <li key={r}>{r}</li>)}</ul>
     </div>

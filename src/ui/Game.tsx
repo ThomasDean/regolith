@@ -16,9 +16,10 @@ import {
 import { ColoniesPanel, TurmoilPanel } from './Expansions';
 import { Board } from './Board';
 import { Card } from './Card';
-import { Coin, FxLine, TempGlyph, TileGlyph } from './Symbols';
+import { CardGlyph, Coin, FxLine, TempGlyph, TileGlyph } from './Symbols';
 import { cardRows, SP_LINES } from './cardFx';
-import { ResIcon } from './Icons';
+import { CardPicture, Crest, Pic, Token } from './Art';
+import { Brand } from './Brand';
 import { Dialog } from './Dialog';
 import { HowToPlay } from './HowToPlay';
 import { Gauges } from './Gauges';
@@ -408,7 +409,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
     <FxContext.Provider value={fxOn}>
     <div className="game" data-fx={fxOn ? 'on' : 'off'}>
       <header className="topbar">
-        <div className="brand">Regolith</div>
+        <Brand />
         <div className="gen">Generation <b>{s.generation}</b></div>
         <TurnOrder s={view} viewer={viewer} />
         <Status s={s} viewer={viewer} online={online} awaiting={turnReady} />
@@ -693,6 +694,12 @@ const SP_EFFECT: Record<StdProject, string> = {
   venus: 'Raise Venus 1 step', colony: 'Place a colony',
 };
 
+/** A picture for each standard project. */
+const SP_ART: Record<StdProject, string> = {
+  sell: 'cards/market-manipulation', power: 'cards/power-plant', asteroid: 'cards/asteroid', aquifer: 'cards/artificial-lake', greenery: 'cards/trees', city: 'cards/cupola-city',
+  venus: 'cards/dirigibles', colony: 'cards/ganymede-colony',
+};
+
 /** A card's action as a symbol line, if it has one. */
 const actionLine = (id: string) => cardRows(id).find((r) => r.kind === 'action');
 
@@ -733,11 +740,11 @@ function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameSta
         <h3>Convert</h3>
         <button type="button" className="btn small sp-btn" disabled={!myTurn || p.res.plants < greeneryCost(s, pid) || !availableSpaces(s, pid, 'greenery', 'greenery').length} onClick={() => act({ t: 'plants' })}
           aria-label={`${greeneryCost(s, pid)} plants to greenery`} title={`${greeneryCost(s, pid)} plants → greenery`}>
-          <b>{greeneryCost(s, pid)}</b><ResIcon r="plants" size={16} /><span className="fx-arrow" aria-hidden="true">➜</span><TileGlyph tile="greenery" size={17} />
+          <Token r="plants" size={34} /><b>{greeneryCost(s, pid)}</b><span className="fx-arrow" aria-hidden="true">➜</span><TileGlyph tile="greenery" size={26} />
         </button>
         <button type="button" className="btn small sp-btn" disabled={!myTurn || heatAvailable(s, pid) < 8 || s.temperature >= maxTemp(s) || p.res.mc < redsTax(s, 1)} onClick={() => act({ t: 'heat' })}
           aria-label={`8 heat to raise temperature to ${fmtTemp(Math.min(maxTemp(s), s.temperature + 2))}`} title={`8 heat → ${fmtTemp(Math.min(maxTemp(s), s.temperature + 2))}`}>
-          <b>8</b><ResIcon r="heat" size={16} /><span className="fx-arrow" aria-hidden="true">➜</span><TempGlyph size={17} /><span className="chip-sub">{fmtTemp(Math.min(maxTemp(s), s.temperature + 2))}</span>
+          <Token r="heat" size={34} /><b>8</b><span className="fx-arrow" aria-hidden="true">➜</span><TempGlyph size={26} /><span className="chip-sub">{fmtTemp(Math.min(maxTemp(s), s.temperature + 2))}</span>
         </button>
         {s.turmoil?.ruling === 'reds' && <span className="chip-note warn">Reds rule: 3 M€ per TR you raise</span>}
       </div>
@@ -747,14 +754,19 @@ function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameSta
           {spList(s).map((id) => (
             <button key={id} type="button" className="btn small sp-btn" disabled={!myTurn || !canSP(s, pid, id)} title={SP_EFFECT[id]} onClick={() => act({ t: 'sp', id, pay: payHelion(spCost(s, pid, id)) })}
               aria-label={`${SP_NAME[id]}, ${spCost(s, pid, id)} M€: ${SP_EFFECT[id]}`}>
-              {SP_NAME[id]}
+              <Pic path={SP_ART[id]} className="sp-scene" />
+              <span className="sp-name">{SP_NAME[id]}</span>
               <span className="sp-fx" aria-hidden="true">
                 <Coin n={spCost(s, pid, id)} size={20} />
                 {SP_LINES[id] && <><span className="fx-arrow">➜</span><FxLine l={SP_LINES[id]} /></>}
               </span>
             </button>
           ))}
-          <button type="button" className="btn small ghost" disabled={!myTurn || !p.hand.length} onClick={() => setPanel('sell')}>Sell patents</button>
+          <button type="button" className="btn small sp-btn" disabled={!myTurn || !p.hand.length} title={SP_EFFECT.sell} onClick={() => setPanel('sell')}>
+            <Pic path={SP_ART.sell} className="sp-scene" />
+            <span className="sp-name">Sell patents</span>
+            <span className="sp-fx" aria-hidden="true"><CardGlyph size={18} /><span className="fx-arrow">➜</span><Coin n={1} size={20} /></span>
+          </button>
         </div>
       </div>
       {actions.length > 0 && (
@@ -766,9 +778,10 @@ function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameSta
               const used = p.usedActions.includes(c.id);
               const lim = { steel: !!c.action!.steel, titanium: !!c.action!.titanium, heat: false };
               return (
-                <button key={c.id} type="button" className="btn small" disabled={!myTurn || !avail} title={c.action!.text}
+                <button key={c.id} type="button" className="btn small act-btn" disabled={!myTurn || !avail} title={c.action!.text}
                   onClick={() => act({ t: 'cardAction', card: c.id, pay: c.action!.mc ? autoPay(s, pid, c.action!.mc, lim) ?? undefined : undefined })}>
-                  {c.name}{used ? ' (used)' : ''}{c.resource && <span className="chip-res" title={`${p.cardRes[c.id] ?? 0} ${resLabel(c.resource, p.cardRes[c.id] ?? 0)} on this card`}>{p.cardRes[c.id] ?? 0} {resLabel(c.resource, p.cardRes[c.id] ?? 0)}</span>}<span className="chip-sub">{actionLine(c.id) ? <FxLine l={actionLine(c.id)!} /> : c.action!.text}</span>
+                  <span className="act-pic" aria-hidden="true"><CardPicture card={c} /></span>
+                  <span className="act-body">{c.name}{used ? ' (used)' : ''}{c.resource && <span className="chip-res" title={`${p.cardRes[c.id] ?? 0} ${resLabel(c.resource, p.cardRes[c.id] ?? 0)} on this card`}>{p.cardRes[c.id] ?? 0} {resLabel(c.resource, p.cardRes[c.id] ?? 0)}</span>}<span className="chip-sub">{actionLine(c.id) ? <FxLine l={actionLine(c.id)!} /> : c.action!.text}</span></span>
                 </button>
               );
             })}
@@ -961,12 +974,11 @@ function GameOver({ s, onExit }: { s: GameState; onExit: () => void }) {
   const rows = useMemo(() => ranking(s, (pid) => score(s, pid)).map(({ pid, sc }) => ({ p: s.players[pid], sc })), [s]);
   return (
     <Dialog title={`${rows[0].p.name} wins`} wide footer={<button type="button" className="btn" onClick={onExit}>Back to menu</button>}>
-      <div className="gameover-head" style={{ ['--pc' as string]: rows[0].p.color }}>
-        <svg className="gameover-crown" viewBox="0 0 48 48" width="56" height="56" aria-hidden="true">
-          <polygon points="24,3 43,14 43,34 24,45 5,34 5,14" fill="var(--pc)" stroke="#1d2840" strokeWidth="2" />
-          <path d="M13 31 15 18l6 6 3-9 3 9 6-6 2 13Z" fill="#f6e8cf" stroke="#1d2840" strokeWidth="1.5" strokeLinejoin="round" />
-        </svg>
-        <p>{s.endedBy === 'forfeit' ? `The game ended early in generation ${s.generation} after players forfeited.` : `Mars was terraformed in ${s.generation} generations.`} {rows[0].p.name} finishes with {rows[0].sc.total} VP.</p>
+      <div className={`gameover-banner ${s.endedBy === 'forfeit' ? 'early' : ''}`}>
+        <div className="gameover-head" style={{ ['--pc' as string]: rows[0].p.color }}>
+          {rows[0].p.corp && <Crest card={CARDS[rows[0].p.corp]} className="crest gameover-crown" />}
+          <p>{s.endedBy === 'forfeit' ? `The game ended early in generation ${s.generation} after players forfeited.` : `Mars was terraformed in ${s.generation} generations.`} {rows[0].p.name} finishes with {rows[0].sc.total} VP.</p>
+        </div>
       </div>
       <table className="scores stack-sm">
         <thead><tr><th>Player</th><th>TR</th><th>Milestones</th><th>Awards</th><th>Greeneries</th><th>Cities</th><th>Cards</th><th>Total</th></tr></thead>

@@ -14,6 +14,12 @@
     Cache-Control = "no-cache, no-store, must-revalidate"
     Content-Type = "text/javascript; charset=utf-8"
 
+# Pictures only change when they are rendered again (see art/).
+[[headers]]
+  for = "/art/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
 [[headers]]
   for = "/manifest.webmanifest"
   [headers.values]

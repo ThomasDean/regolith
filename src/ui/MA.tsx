@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Action, GameState, Payment } from '../engine/types';
 import { autoPay, awardCost, awardPlaces, canClaimMilestone, canFundAward, gameAwards, gameMilestones, MILESTONE_COST } from '../engine/queries';
+import { maDef } from '../engine/ma';
+import { Medal } from './Art';
 import { Dialog } from './Dialog';
 import { FamilyBadge } from './Setup';
 
@@ -23,9 +25,8 @@ export function MAPanel({ s, viewer, canAct, act, detailed }: { s: GameState; vi
       <button key={id} type="button" className={`ma-chip ${owner ? 'owned' : ''} ${ready ? 'ready' : ''}`} onClick={() => setPick({ kind, id })}
         style={owner ? { ['--pc' as string]: s.players[owner.pid].color } : undefined}
         aria-label={`${name}${owner ? `, ${kind === 'milestone' ? 'claimed' : 'funded'} by ${s.players[owner.pid].name}` : ready ? `, you can ${kind === 'milestone' ? 'claim' : 'fund'} it` : ''}. Details`}>
-        {owner && <span className="swatch" aria-hidden="true" />}
-        <span>{name}{detailed && <small className="ma-text">{text}</small>}</span>
-        <svg className="ma-info" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M8 7v4.5M8 4.6v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        <Medal kind={kind} family={maDef(id)!.family} owner={owner ? s.players[owner.pid].color : undefined} size={detailed ? 34 : 30} />
+        <span className="ma-name">{name}{detailed && <small className="ma-text">{text}</small>}</span>
       </button>
     );
   };
@@ -73,6 +74,7 @@ function MADialog({ s, pick, viewer, canAct, onClose, act }: { s: GameState; pic
           </button>
         )}
       </>}>
+      <div className="ma-hero"><Medal kind={pick.kind} family={def.family} owner={owner ? s.players[owner.pid].color : undefined} size={84} /></div>
       <p className="ma-kind"><FamilyBadge f={def.family} /> {isM ? 'Milestone' : 'Award'}: {def.text}{isM ? '' : '. Funded awards pay 5 VP to first place and 2 VP to second at the end.'}{isM ? '. Worth 5 VP.' : ''}</p>
       <p className={owner ? 'ma-status owned' : 'ma-status'} style={owner ? { ['--pc' as string]: s.players[owner.pid].color } : undefined}>
         {owner && <span className="swatch" aria-hidden="true" />}{status}

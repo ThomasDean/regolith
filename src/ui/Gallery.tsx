@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { CARDS } from '../engine/cards';
+import { Brand } from './Brand';
 import { Card } from './Card';
-import { sceneFor } from './CardArt';
+import { sceneFor } from './scene';
 
 /** Every card in the catalogue, for browsing the artwork. Open with #gallery. */
 export function Gallery({ onExit }: { onExit: () => void }) {
@@ -11,7 +12,7 @@ export function Gallery({ onExit }: { onExit: () => void }) {
   return (
     <div className="gallery">
       <header className="topbar">
-        <div className="brand">Regolith</div>
+        <Brand />
         <h1 className="gallery-title">Card gallery <span className="muted">({shown.length} of {all.length})</span></h1>
         <div className="topbar-tools">
           <label className="sr-only" htmlFor="gq">Filter cards</label>
