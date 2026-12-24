@@ -5,7 +5,7 @@
 import { ensureCustom } from '../custom';
 import type { Action, GameState, Level, Op, Prompt } from '../types';
 import { CARDS } from '../cards';
-import { P, tagCount } from '../helpers';
+import { inPlay, P, tagCount } from '../helpers';
 import { applyActionMut } from '../game';
 import { shuffle } from '../rng';
 import { promptAnswers, subsets, turnActions } from '../moves';
@@ -326,7 +326,7 @@ export function answerPrompt(s: GameState, pr: Prompt, cfg: CpuConfig, rnd: Rnd,
           } catch { return 0; }
         }
         if (op.k === 'removeCardRes') {
-          const owner = s.players.find((q) => q.played.includes(card))!;
+          const owner = s.players.find((q) => inPlay(s, q.id, card))!; // corporations hold resources too
           const unit = resUnitValue(makeCtx(s, owner.id, cfg.weights), card);
           return owner.id === pid ? -unit : unit * Math.max(0.1, cfg.weights.lambda);
         }
