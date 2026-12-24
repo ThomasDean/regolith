@@ -48,16 +48,23 @@ export function entryText(s: GameState, l: LogEntry, viewer: number | null): str
   return '';
 }
 
-/**
- * The game log, tucked behind a button in the bottom-right corner. Each entry shows what it
- * changed: resources, production and TR for every player it touched.
- */
-export function LogPanel({ s, viewer, onReplay, catchUp, onDismissCatchUp }: { s: GameState; viewer: number | null; onReplay?: () => void; catchUp: number; onDismissCatchUp?: () => void }) {
+/** Whether the log is open, and how many of the others' moves came in since it last was. */
+export function useLog(s: GameState, viewer: number | null) {
   const [open, setOpen] = useState(false);
   const latest = s.log[s.log.length - 1]?.n ?? s.log.length;
   const [seen, setSeen] = useState(latest);
   useEffect(() => { if (open) setSeen(latest); }, [open, latest]);
   const unread = open ? 0 : s.log.filter((l) => (l.n ?? 0) > seen && l.pid !== viewer).length;
+  return { open, setOpen, unread };
+}
+
+/**
+ * The game log, tucked behind a button in the bottom-right corner. Each entry shows what it
+ * changed: resources, production and TR for every player it touched. On a phone the button is
+ * in the top bar instead (`dock` false).
+ */
+export function LogPanel({ s, viewer, log, onReplay, catchUp, onDismissCatchUp, dock = true }: { s: GameState; viewer: number | null; log: ReturnType<typeof useLog>; onReplay?: () => void; catchUp: number; onDismissCatchUp?: () => void; dock?: boolean }) {
+  const { open, setOpen, unread } = log;
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -65,7 +72,7 @@ export function LogPanel({ s, viewer, onReplay, catchUp, onDismissCatchUp }: { s
     window.addEventListener('keydown', onKey);
     panel.current?.focus();
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, setOpen]);
   const items = s.log.slice(-150).reverse();
   return (
     <>
@@ -90,7 +97,7 @@ export function LogPanel({ s, viewer, onReplay, catchUp, onDismissCatchUp }: { s
           </ol>
         </div>
       )}
-      <div className="log-dock">
+      {dock && <div className="log-dock">
         {catchUp > 0 && onReplay && !open && (
           <span className="catchup">
             <button type="button" className="btn small" onClick={onReplay}>Replay {catchUp} move{catchUp === 1 ? '' : 's'} you missed</button>
@@ -101,7 +108,7 @@ export function LogPanel({ s, viewer, onReplay, catchUp, onDismissCatchUp }: { s
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 3h9l4 4v14H6Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M9 10h7M9 13.5h7M9 17h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
           {unread > 0 && <span className="log-badge">{unread > 99 ? '99+' : unread}</span>}
         </button>
-      </div>
+      </div>}
     </>
   );
 }
