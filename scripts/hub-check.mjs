@@ -18,6 +18,9 @@ await shot('01-hub-empty');
 await p.getByRole('button', { name: 'Play Fathom' }).click();
 await p.waitForSelector('.fm-menu');
 await shot('02-fathom-menu');
+// no name yet: the game asks for one instead of calling you "You"
+if (!(await p.getByRole('button', { name: 'Start game' }).isDisabled())) errors.push('a game can start without a name');
+await p.locator('#fn-0').fill('Tom');
 await p.getByRole('button', { name: 'Start game' }).click();
 await p.waitForSelector('.ocean');
 await p.waitForTimeout(600);
@@ -81,6 +84,7 @@ await p.getByRole('button', { name: '← All games' }).click();
 await p.waitForSelector('.active-list');
 await shot('06-hub-with-game');
 await p.getByRole('button', { name: 'Play Regolith' }).click();
+if ((await p.locator('#name-0').inputValue()) !== 'Tom') errors.push('Regolith did not remember the name typed in Fathom');
 await p.getByRole('button', { name: 'Start game' }).click();
 await p.waitForSelector('.start-view');
 await p.waitForTimeout(400);
@@ -102,6 +106,7 @@ await shot('10-forfeit-over');
 // desktop look
 await p.setViewportSize({ width: 1440, height: 960 });
 await p.goto(`${url}/fathom`);
+if ((await p.locator('#fn-0').inputValue()) !== 'Tom') errors.push('Fathom did not remember the name');
 await p.getByRole('button', { name: 'Start game' }).click();
 await p.waitForSelector('.ocean');
 await p.waitForTimeout(2500);

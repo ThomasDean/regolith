@@ -35,6 +35,7 @@ for (let g = first; g < first + games; g++) {
   p.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await p.goto(url);
   if (g % 2 === 0) for (const name of ['Prelude', 'Venus Next', 'Colonies', 'Turmoil']) await p.locator('.exp-opt', { hasText: name }).locator('input').check();
+  await p.locator('#name-0').fill('Tom');
   await p.getByRole('button', { name: 'Start game' }).click();
   await p.waitForSelector('.start-view');
   await p.locator('.start-group[aria-label="Corporations"] .card').first().click();

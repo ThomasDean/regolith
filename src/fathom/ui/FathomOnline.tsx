@@ -1,10 +1,11 @@
 // Online Fathom: the menu panel (sign in or play as a guest, join by code, your games), the
 // lobby where friends gather, and the screen that runs a game from the server's views.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signInWithGoogle, useSession } from '../../cloud';
 import { onlineEnabled, signInGuest } from '../../shell/rooms';
 import { roomWaitsOn } from '../../shell/rooms';
 import { navigate } from '../../shell/route';
+import { cleanName, isYou, NAME_MAX, nameYou, nameYouSeats, rememberName, useNameField } from '../../shell/playerName';
 import { PushToggle } from '../../shell/PushToggle';
 import { refreshBadge } from '../../pwa';
 import { PLAYER_COLORS } from '../../ui/format';
@@ -14,9 +15,6 @@ import { createFathomRoom, fathomJoinLink, fathomRooms, playFathom, updateFathom
 import type { FPlayReply, FRoomRow, SeatKind } from '../online/protocol';
 import { FathomGame, type FathomOnline } from './FathomApp';
 
-const NAME_KEY = 'regolith-online-name'; // one name for every game
-const savedName = () => { try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; } };
-const saveName = (n: string) => { try { localStorage.setItem(NAME_KEY, n); } catch { /* fine */ } };
 const CPU_NAMES = ['Marina', 'Coral', 'Brook', 'Pearl', 'Reed'];
 const KIND_LABEL: Record<SeatKind, string> = { human: 'Player', open: 'Open for a friend', easy: 'Easy CPU', normal: 'Normal CPU', hard: 'Hard CPU' };
 
@@ -36,7 +34,7 @@ export const joinCodeFromUrl = () => {
 
 export function FathomOnlinePanel() {
   const session = useSession();
-  const [name, setName] = useState(savedName);
+  const [name, setName] = useNameField();
   const [code, setCode] = useState(() => joinCodeFromUrl() ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -52,7 +50,7 @@ export function FathomOnlinePanel() {
     try { await f(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const join = () => run(async () => {
-    saveName(name.trim());
+    rememberName(name, session);
     if (!session) await signInGuest();
     const id = await fathomRooms.joinRoom(code.trim(), name.trim());
     navigate(`/fathom?room=${id}`);
@@ -71,11 +69,12 @@ export function FathomOnlinePanel() {
       )}
       <form className="cloud-row online-join" onSubmit={(e) => { e.preventDefault(); join(); }}>
         <label className="sr-only" htmlFor="fm-online-name">Your name</label>
-        <input id="fm-online-name" placeholder="Your name" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="fm-online-name" placeholder="Your name" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
         <label className="sr-only" htmlFor="fm-online-code">Game code</label>
         <input id="fm-online-code" className="code-input" placeholder="CODE" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" />
-        <button type="submit" className="btn small" disabled={busy || code.trim().length !== 6 || !name.trim()}>Join</button>
+        <button type="submit" className="btn small" disabled={busy || code.trim().length !== 6 || !cleanName(name)}>Join</button>
       </form>
+      {isYou(name) && <p className="warn">Use a real name instead of “You”, so everyone can tell whose turn it is.</p>}
       {err && <p className="warn">{err}</p>}
       {session && <PushToggle />}
       {live.length > 0 && (
@@ -99,7 +98,6 @@ export function FathomOnlinePanel() {
 export async function hostFathom(seats: { name: string; kind: 'human' | Level; color: string }[], variable: boolean, signedIn: boolean): Promise<string> {
   if (!signedIn) await signInGuest();
   const drafts: FSeatDraft[] = seats.map((x, i) => ({ kind: i === 0 ? 'human' : x.kind === 'human' ? 'open' : x.kind, name: i === 0 || x.kind !== 'human' ? x.name : '', color: x.color }));
-  saveName(seats[0].name);
   return (await createFathomRoom(drafts, { variable })).id;
 }
 
@@ -245,7 +243,9 @@ function OnlineGame({ row, uid }: { row: FRoomRow; uid: string }) {
   const waitingKey = `${row.status}:${row.waiting.join(',')}`;
   useEffect(() => { refreshBadge(uid); }, [uid, waitingKey]);
 
-  if (!reply?.view) {
+  const view = useMemo(() => (reply?.view ? nameYou(reply.view, reply.seat) : null), [reply]);
+
+  if (!reply || !view) {
     return (
       <div className="fathom fm-screen">
         <div className="fm-panel">
@@ -256,8 +256,8 @@ function OnlineGame({ row, uid }: { row: FRoomRow; uid: string }) {
     );
   }
   const link: FathomOnline = {
-    room: roomId, code: reply.room.code, seat: reply.seat, host: reply.room.host === uid, version: reply.room.version, view: reply.view,
-    seats: reply.room.seats, waiting: reply.room.waiting, send, advance, setSeat, forfeit,
+    room: roomId, code: reply.room.code, seat: reply.seat, host: reply.room.host === uid, version: reply.room.version, view,
+    seats: nameYouSeats(reply.room.seats, reply.seat), waiting: reply.room.waiting, send, advance, setSeat, forfeit,
   };
-  return <FathomGame id={roomId} initial={reply.view} online={link} />;
+  return <FathomGame id={roomId} initial={view} online={link} />;
 }

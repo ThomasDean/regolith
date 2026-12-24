@@ -11,6 +11,7 @@ import { fathomSaves } from '../saves';
 import { newId } from '../../shell/localSaves';
 import { useLocalSaves } from '../../shell/useLocalSaves';
 import { navigate, useLocation } from '../../shell/route';
+import { NAME_MAX, namesProblem, rememberName, useSeats } from '../../shell/playerName';
 import { NextGameButton } from '../../shell/NextGame';
 import { ForfeitDialog, forfeitText } from '../../shell/Forfeit';
 import { Dialog } from '../../ui/Dialog';
@@ -65,25 +66,26 @@ const CPU_NAMES = ['Marina', 'Coral', 'Brook', 'Pearl', 'Reed'];
 const SEATS_KEY = 'fathom-seats';
 const loadSeats = (): Seat[] => {
   try { const v = JSON.parse(localStorage.getItem(SEATS_KEY) ?? 'null'); if (Array.isArray(v) && v.length >= 1) return v as Seat[]; } catch { /* default */ }
-  return [{ name: 'You', kind: 'human', color: PLAYER_COLORS[1] }, { name: 'Marina', kind: 'normal', color: PLAYER_COLORS[2] }, { name: 'Coral', kind: 'normal', color: PLAYER_COLORS[3] }];
+  return [{ name: '', kind: 'human', color: PLAYER_COLORS[1] }, { name: 'Marina', kind: 'normal', color: PLAYER_COLORS[2] }, { name: 'Coral', kind: 'normal', color: PLAYER_COLORS[3] }];
 };
 
 function Menu() {
   const saved = useLocalSaves(fathomSaves).filter((x) => !x.over);
-  const [seats, setSeats] = useState<Seat[]>(loadSeats);
+  const { seats, update, add, remove } = useSeats<Seat>(loadSeats);
   const [variable, setVariable] = useState(false);
   const [seed, setSeed] = useState('');
   const session = useSession();
   const [hosting, setHosting] = useState(false);
   const [hostErr, setHostErr] = useState<string | null>(null);
-  const update = (i: number, patch: Partial<Seat>) => setSeats((x) => x.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const names = seats.map((s) => s.name.trim());
-  const valid = names.every(Boolean) && new Set(names).size === names.length;
-  const addSeat = () => setSeats((x) => [...x, {
-    name: CPU_NAMES.find((n) => !x.some((s) => s.name === n)) ?? `Player ${x.length + 1}`, kind: 'normal',
-    color: PLAYER_COLORS.find((c) => !x.some((s) => s.color === c))!,
-  }]);
+  const problem = namesProblem(seats.map((s) => s.name));
+  const valid = !problem;
+  const addSeat = () => add({
+    name: CPU_NAMES.find((n) => !seats.some((s) => s.name === n)) ?? `Player ${seats.length + 1}`, kind: 'normal',
+    color: PLAYER_COLORS.find((c) => !seats.some((s) => s.color === c))!,
+  });
+  const remember = () => { if (seats[0].kind === 'human') rememberName(seats[0].name, session); };
   const start = () => {
+    remember();
     try { localStorage.setItem(SEATS_KEY, JSON.stringify(seats)); } catch { /* fine */ }
     const s = createGame(seats.map((x) => ({ name: x.name.trim(), color: x.color, cpu: x.kind === 'human' ? null : x.kind })), {
       variable, seed: seed.trim() ? Number(seed) || [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 0 : undefined,
@@ -121,7 +123,7 @@ function Menu() {
           {seats.map((s, i) => (
             <li key={i} className="seat" style={{ ['--pc' as string]: s.color }}>
               <label className="sr-only" htmlFor={`fn-${i}`}>Player {i + 1} name</label>
-              <input id={`fn-${i}`} value={s.name} maxLength={16} onChange={(e) => update(i, { name: e.target.value })} />
+              <input id={`fn-${i}`} value={s.name} maxLength={NAME_MAX} placeholder={i === 0 ? 'Your name' : 'Name'} autoComplete={i === 0 ? 'given-name' : 'off'} onChange={(e) => update(i, { name: e.target.value })} />
               <label className="sr-only" htmlFor={`fk-${i}`}>Player {i + 1} controller</label>
               <select id={`fk-${i}`} value={s.kind} onChange={(e) => update(i, { kind: e.target.value as Seat['kind'] })}>
                 <option value="human">Human</option>
@@ -133,7 +135,7 @@ function Menu() {
               <select id={`fc-${i}`} value={s.color} onChange={(e) => update(i, { color: e.target.value })} className="color-select">
                 {PLAYER_COLORS.map((c, j) => <option key={c} value={c} disabled={seats.some((o, k) => k !== i && o.color === c)}>{PLAYER_COLOR_NAMES[j]}</option>)}
               </select>
-              <button type="button" className="icon-btn" aria-label={`Remove ${s.name}`} disabled={seats.length <= 1} onClick={() => setSeats((x) => x.filter((_, j) => j !== i))}>×</button>
+              <button type="button" className="icon-btn" aria-label={`Remove ${s.name || `player ${i + 1}`}`} disabled={seats.length <= 1} onClick={() => remove(i)}>×</button>
             </li>
           ))}
         </ol>
@@ -156,7 +158,7 @@ function Menu() {
             <button type="button" className="btn big ghost" disabled={!valid || hosting || seats[0].kind !== 'human' || seats.length < 2}
               title="Other Human seats become open seats for friends to join"
               onClick={async () => {
-                setHosting(true); setHostErr(null);
+                setHosting(true); setHostErr(null); remember();
                 try {
                   try { localStorage.setItem(SEATS_KEY, JSON.stringify(seats)); } catch { /* fine */ }
                   const id = await hostFathom(seats.map((x) => ({ ...x, name: x.name.trim() })), variable, !!session);
@@ -167,7 +169,7 @@ function Menu() {
             </button>
           )}
         </div>
-        {!valid && <p className="warn">Give every player a different name.</p>}
+        {problem && <p className="warn">{problem}</p>}
         {onlineEnabled && valid && seats[0].kind !== 'human' && <p className="muted">To host online, make the first seat yours (Human).</p>}
         {onlineEnabled && <p className="muted small-print">Online: the first seat is you; other Human seats are left open for friends, who join with the game’s code.</p>}
         {hostErr && <p className="warn" role="alert">{hostErr}</p>}
@@ -240,8 +242,10 @@ export interface FathomOnline {
 }
 
 export function FathomGame({ id, initial, online }: { id: string; initial: FState; online?: FathomOnline }) {
-  const [hist, setHist] = useState<Entry[]>([{ s: online?.view ?? initial, actor: null }]);
-  const s = hist[hist.length - 1].s;
+  // on one device, the game so far (for undo); online, the server's latest view is the game. It is
+  // read straight from there: copying it in afterwards would show your finished turn as still yours
+  const [hist, setHist] = useState<Entry[]>([{ s: initial, actor: null }]);
+  const s = online?.view ?? hist[hist.length - 1].s;
   const over = s.phase === 'over';
   const d = deciderOf(s);
   const dp = s.players[d];
@@ -281,7 +285,7 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
     });
   }, []);
 
-  // online: moves go to the server, and each newer view it sends becomes the next step
+  // online: moves go to the server, and each newer view it sends becomes the table
   const [sending, setSending] = useState(false);
   const sendRef = useRef(online?.send);
   sendRef.current = online?.send;
@@ -291,11 +295,6 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
     sendRef.current!(a).catch((e) => setError((e as Error).message)).finally(() => setSending(false));
   }, []);
   const act = online ? onlineAct : localAct;
-  const onlineView = online?.view;
-  useEffect(() => {
-    if (!onlineView) return;
-    setHist((h) => (h[h.length - 1].s === onlineView ? h : [...h.slice(-60), { s: onlineView, actor: deciderOf(h[h.length - 1].s) }]));
-  }, [onlineView]);
 
   // whoever is human and deciding takes the controls (online: you), and their ocean comes up
   useEffect(() => {
@@ -352,6 +351,8 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
   }, [s]);
 
   const myTurn = !over && !dp.cpu && viewer === d && !sending;
+  /** the one person this screen belongs to is up; people sharing a device go by name */
+  const yours = !dp.cpu && (online ? d === online.seat : humans.length === 1);
   const me = viewer !== null ? s.players[viewer] : null;
   const pr: FPrompt | null = myTurn ? s.prompt : null;
   const idle = myTurn && !s.prompt && s.acting === null;
@@ -411,7 +412,7 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
         <div className="brand">Fathom</div>
         <div className="gen">Tide <b>{s.tide}</b> of {TIDES}</div>
         <div className="status" role="status" aria-live="polite">
-          {over ? 'Game over' : pr ? `${dp.name}: ${pr.title.toLowerCase()}` : dp.cpu ? `${dp.name} is thinking…` : dp.name.trim().toLowerCase() === 'you' ? 'Your turn' : `${dp.name}’s turn`}
+          {over ? 'Game over' : pr ? (yours ? pr.title : `${dp.name}: ${pr.title.toLowerCase()}`) : dp.cpu ? `${dp.name} is thinking…` : yours ? 'Your turn' : `${dp.name}’s turn`}
         </div>
         <div className="topbar-tools">
           <label className="speed">CPU speed
@@ -690,7 +691,7 @@ function CurrentGoal({ s, viewer }: { s: FState; viewer: number | null }) {
     <div className="fm-goal-pill">
       <GoalIcon id={g} size={26} />
       <span className="txt"><b>Tide {s.tide} goal: {GOALS[g].name}</b> <span className="muted">· {GOALS[g].text}</span></span>
-      {me && <span className="you">{me.name.trim().toLowerCase() === 'you' ? 'You' : me.name}: <b>{goalPoints(me, g)}</b> so far</span>}
+      {me && <span className="you">{me.name}: <b>{goalPoints(me, g)}</b> so far</span>}
     </div>
   );
 }

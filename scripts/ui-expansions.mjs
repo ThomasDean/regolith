@@ -18,6 +18,7 @@ await d.goto(url);
 for (const name of ['Prelude', 'Venus Next', 'Colonies', 'Turmoil']) await d.locator('.exp-opt', { hasText: name }).locator('input').check();
 await d.locator('.exp-pick').scrollIntoViewIfNeeded();
 await d.screenshot({ path: `${out}/x1-menu.png` });
+await d.locator('#name-0').fill('Tom');
 await d.getByRole('button', { name: 'Start game' }).click();
 await d.waitForSelector('.start-view');
 await d.screenshot({ path: `${out}/x2-setup.png`, fullPage: false });

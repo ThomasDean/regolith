@@ -64,10 +64,21 @@ export function toggleCardQueued(q: Queue, id: string) {
 }
 export const togglePassQueued = (q: Queue) => q.set(passQueued(q) ? q.list.filter((m) => m.t !== 'pass') : [...q.list, { t: 'pass' }]);
 
+// ---------- whose turn ----------
+/**
+ * Whether the turn has just come to this player: it is theirs now, and it wasn't a moment ago.
+ * `a` is the table as last shown. Nothing to announce when their own move leads back to them, or
+ * when someone else only answered a question during their turn.
+ */
+export function turnJustCame(a: GameState, s: GameState, viewer: number | null): boolean {
+  if (viewer === null || s.phase !== 'action' || s.prompt || s.active !== viewer || s.players[viewer].cpu) return false;
+  return deciderOf(a) !== viewer && !(a.phase === 'action' && a.active === viewer);
+}
+
 // ---------- status line ----------
 /** What the game is waiting for, in a few words (fewer still in `short`), and whose colour it wears. */
-export function statusOf(s: GameState, viewer: number | null, online?: { waiting: number[] }, awaiting?: boolean): { text: string; short?: string; color: string } {
-  if (awaiting && viewer !== null) return { text: 'Confirm your turn', color: s.players[viewer].color };
+export function statusOf(s: GameState, viewer: number | null, online?: { waiting: number[] }, awaiting?: boolean, shared = false): { text: string; short?: string; color: string } {
+  if (awaiting && viewer !== null) return { text: shared ? `${s.players[viewer].name}: confirm your turn` : 'Confirm your turn', short: 'Confirm your turn', color: s.players[viewer].color };
   const d = s.players[deciderOf(s)];
   if (online && (s.phase === 'setup' || s.phase === 'research') && !s.prompt && online.waiting.length) {
     const ids = online.waiting, setup = s.phase === 'setup';
@@ -76,7 +87,7 @@ export function statusOf(s: GameState, viewer: number | null, online?: { waiting
     const names = ids.map((i) => s.players[i].name).join(', ');
     return { text: `Waiting on ${names}: ${setup ? 'founding corporations' : 'buying research'}`, short: `Waiting on ${names}`, color: s.players[ids[0]].color };
   }
-  const isYou = d.id === viewer && !d.cpu;
+  const isYou = d.id === viewer && !d.cpu && !shared;
   let text: string;
   if (s.phase === 'over') text = 'Game over';
   else if (s.phase === 'setup') text = isYou ? 'Choose your corporation' : `${d.name} is choosing a corporation`;
@@ -85,7 +96,7 @@ export function statusOf(s: GameState, viewer: number | null, online?: { waiting
   else if (s.phase === 'finalGreenery') text = isYou ? 'Place your last greeneries' : `${d.name} is placing final greeneries`;
   else text = `${d.name}'s turn`;
   if (d.cpu && s.phase !== 'over') text += '…';
-  else if (viewer === d.id && s.phase === 'action') text = 'Your turn';
+  else if (isYou && s.phase === 'action') text = 'Your turn';
   else if (online && s.phase !== 'over' && !d.cpu) text = `Waiting on ${d.name}`;
   return { text, color: d.color };
 }

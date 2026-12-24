@@ -1,10 +1,10 @@
 // Online play: the menu panel (guest sign-in, join by code, your games), the lobby where
 // friends gather before the host starts, and the screen that runs a game from server views.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, GameState, Level, Premove } from '../engine/types';
 import { useSession } from '../cloud';
 import {
-  createRoom, joinCodeFromUrl, joinLink, joinRoom, leaveRoom, myRooms, onlineEnabled, play, saveName, savedName, setLastRoom, signInGuest,
+  createRoom, joinCodeFromUrl, joinLink, joinRoom, leaveRoom, myRooms, onlineEnabled, play, setLastRoom, signInGuest,
   updateRoom, useRoom, type SeatDraft,
 } from '../online/client';
 import type { PlayReply, RoomRow, RoomSettings, SeatKind } from '../online/protocol';
@@ -15,6 +15,7 @@ import { EXPANSIONS } from '../engine/types';
 import { EXPANSION_LABEL } from './format';
 import { Game, type OnlineLink } from './Game';
 import { refreshBadge } from '../pwa';
+import { cleanName, isYou, NAME_MAX, nameYou, nameYouSeats, rememberName, useNameField } from '../shell/playerName';
 import { PushToggle } from '../shell/PushToggle';
 import { LEVEL_LABEL, PLAYER_COLORS } from './format';
 
@@ -33,7 +34,7 @@ const ago = (iso: string) => {
 
 export function OnlinePanel({ onOpen }: { onOpen: (room: string) => void }) {
   const session = useSession();
-  const [name, setName] = useState(savedName);
+  const [name, setName] = useNameField();
   const [code, setCode] = useState(() => joinCodeFromUrl() ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function OnlinePanel({ onOpen }: { onOpen: (room: string) => void }) {
     try { await f(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const join = () => run(async () => {
-    saveName(name.trim());
+    rememberName(name, session);
     if (!session) await signInGuest();
     const id = await joinRoom(code.trim(), name.trim());
     history.replaceState(null, '', window.location.pathname);
@@ -65,12 +66,13 @@ export function OnlinePanel({ onOpen }: { onOpen: (room: string) => void }) {
       <p className="muted">Host a game with the <b>Host online</b> button below, then send friends its code. Hands stay private; CPUs can fill any seat.</p>
       <form className="cloud-row online-join" onSubmit={(e) => { e.preventDefault(); join(); }}>
         <label className="sr-only" htmlFor="online-name">Your name</label>
-        <input id="online-name" placeholder="Your name" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="online-name" placeholder="Your name" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
         <label className="sr-only" htmlFor="online-code">Game code</label>
         <input id="online-code" className="code-input" placeholder="CODE" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" />
-        <button type="submit" className="btn small" disabled={busy || code.trim().length !== 6 || !name.trim()}>Join</button>
+        <button type="submit" className="btn small" disabled={busy || code.trim().length !== 6 || !cleanName(name)}>Join</button>
       </form>
       {!session && <p className="muted small-print">No account needed to join: you play as a guest on this device. Sign in above to pick up your games anywhere.</p>}
+      {isYou(name) && <p className="warn">Use a real name instead of “You”, so everyone can tell whose turn it is.</p>}
       {err && <p className="warn">{err}</p>}
       {session && <PushToggle />}
       {live.length > 0 && (
@@ -98,7 +100,6 @@ export function OnlinePanel({ onOpen }: { onOpen: (room: string) => void }) {
 export async function hostRoom(seats: { name: string; kind: 'human' | Level; color: string }[], corporateEra: boolean, signedIn: boolean, settings?: RoomSettings): Promise<string> {
   if (!signedIn) await signInGuest();
   const drafts: SeatDraft[] = seats.map((x, i) => ({ kind: i === 0 ? 'human' : x.kind === 'human' ? 'open' : x.kind, name: i === 0 || x.kind !== 'human' ? x.name : '', color: x.color }));
-  saveName(seats[0].name);
   return (await createRoom(drafts, corporateEra, settings)).id;
 }
 
@@ -279,7 +280,9 @@ function OnlineGame({ row, onExit }: { row: RoomRow; onExit: () => void }) {
   const waitingKey = `${row.status}:${row.waiting.join(',')}`;
   useEffect(() => { if (uid) refreshBadge(uid); }, [uid, waitingKey]);
 
-  if (!reply?.view) {
+  const view = useMemo(() => (reply?.view ? nameYou(reply.view as GameState, reply.seat) : null), [reply]);
+
+  if (!reply || !view) {
     return (
       <div className="online-screen">
         <div className="menu-panel">
@@ -290,8 +293,8 @@ function OnlineGame({ row, onExit }: { row: RoomRow; onExit: () => void }) {
     );
   }
   const link: OnlineLink = {
-    room: roomId, code: reply.room.code, seat: reply.seat, host: reply.room.host === uid, version: reply.room.version, view: reply.view as GameState,
-    seats: reply.room.seats, waiting: reply.room.waiting, queued: reply.queued, send, advance, setSeat, forfeit, premove,
+    room: roomId, code: reply.room.code, seat: reply.seat, host: reply.room.host === uid, version: reply.room.version, view,
+    seats: nameYouSeats(reply.room.seats, reply.seat), waiting: reply.room.waiting, queued: reply.queued, send, advance, setSeat, forfeit, premove,
   };
-  return <Game initial={reply.view} online={link} onExit={onExit} />;
+  return <Game initial={view} online={link} onExit={onExit} />;
 }

@@ -7,11 +7,12 @@ import { COLONIES, colonyDef, fleetsFree, tradeCost, canTrade, tradeTrack } from
 import { PARTY_DEFS, T, delegateCost, eventDef, influence } from '../engine/turmoil';
 import { RES_LABEL } from './format';
 import { Pic } from './Art';
+import { useWho } from './who';
 
-const who = (s: GameState, d: number, viewer: number | null) => (d === NEUTRAL ? 'Neutral' : d === viewer ? 'You' : s.players[d].name);
 const colorOf = (s: GameState, d: number) => (d === NEUTRAL ? '#c9c2b2' : s.players[d].color);
 
 export function ColoniesPanel({ s, viewer, canAct, act }: { s: GameState; viewer: number | null; canAct: boolean; act: (a: Action) => void }) {
+  const { who } = useWho(s, viewer);
   if (!s.colonies) return null;
   const me = viewer !== null ? s.players[viewer] : null;
   const free = me ? fleetsFree(s, me.id) : 0;
@@ -33,10 +34,10 @@ export function ColoniesPanel({ s, viewer, canAct, act }: { s: GameState; viewer
                 <span className="colony-slots" aria-label={`${c.colonies.length} of 3 colonies`}>
                   {[0, 1, 2].map((i) => (
                     <span key={i} className={`colony-slot ${c.colonies[i] !== undefined ? 'on' : ''}`} style={c.colonies[i] !== undefined ? { ['--pc' as string]: colorOf(s, c.colonies[i]) } : undefined}
-                      title={c.colonies[i] !== undefined ? `${who(s, c.colonies[i], viewer)}’s colony` : 'Open colony space'} />
+                      title={c.colonies[i] !== undefined ? `${who(c.colonies[i])}’s colony` : 'Open colony space'} />
                   ))}
                 </span>
-                {c.fleet !== null && <span className="fleet" style={{ ['--pc' as string]: colorOf(s, c.fleet) }} title={`${who(s, c.fleet, viewer)} traded here this generation`}>⛴</span>}
+                {c.fleet !== null && <span className="fleet" style={{ ['--pc' as string]: colorOf(s, c.fleet) }} title={`${who(c.fleet)} traded here this generation`}>⛴</span>}
               </div>
               <ol className="colony-track" aria-label={`Trade: ${d.tradeText}`}>
                 {d.steps.map((v, i) => (
@@ -65,6 +66,7 @@ export function ColoniesPanel({ s, viewer, canAct, act }: { s: GameState; viewer
 }
 
 export function TurmoilPanel({ s, viewer, canAct, act }: { s: GameState; viewer: number | null; canAct: boolean; act: (a: Action) => void }) {
+  const { who } = useWho(s, viewer);
   if (!s.turmoil) return null;
   const t = T(s);
   const me = viewer !== null ? s.players[viewer] : null;
@@ -79,7 +81,7 @@ export function TurmoilPanel({ s, viewer, canAct, act }: { s: GameState; viewer:
         {me && <span className="muted">Reserve {t.reserve[me.id]}, influence {influence(s, me.id)}</span>}
       </header>
       <div className="gov" style={{ ['--party' as string]: PARTY_DEFS[t.ruling].color }}>
-        <div><span className="muted">Ruling</span> <b>{PARTY_DEFS[t.ruling].name}</b> · <span className="muted">Chairman</span> <b style={{ color: colorOf(s, t.chairman) }}>{who(s, t.chairman, viewer)}</b></div>
+        <div><span className="muted">Ruling</span> <b>{PARTY_DEFS[t.ruling].name}</b> · <span className="muted">Chairman</span> <b style={{ color: colorOf(s, t.chairman) }}>{who(t.chairman)}</b></div>
         <div className="gov-policy">Policy: {PARTY_DEFS[t.ruling].policyText}</div>
         {pol && me && canAct && (
           <button type="button" className="btn small" disabled={(pol.once && !!me.policyUsed) || me.res.mc < pol.cost} onClick={() => act({ t: 'policy' })}>
@@ -98,9 +100,9 @@ export function TurmoilPanel({ s, viewer, canAct, act }: { s: GameState; viewer:
                 {t.dominant === id && <span className="badge" title="Rules next generation if nothing changes">Next to rule</span>}
               </div>
               <div className="delegates" aria-label={`${ps.delegates.length} delegates`}>
-                {ps.leader !== null && <span className="delegate leader" style={{ ['--pc' as string]: colorOf(s, ps.leader) }} title={`Party leader: ${who(s, ps.leader, viewer)}`} />}
+                {ps.leader !== null && <span className="delegate leader" style={{ ['--pc' as string]: colorOf(s, ps.leader) }} title={`Party leader: ${who(ps.leader)}`} />}
                 {ps.delegates.filter((_, i) => i !== ps.delegates.indexOf(ps.leader ?? -99)).map((d, i) => (
-                  <span key={i} className="delegate" style={{ ['--pc' as string]: colorOf(s, d) }} title={who(s, d, viewer)} />
+                  <span key={i} className="delegate" style={{ ['--pc' as string]: colorOf(s, d) }} title={who(d)} />
                 ))}
               </div>
               <div className="party-bonus muted">Ruling bonus: {pd.bonusText}</div>

@@ -88,6 +88,13 @@ export async function verifyCode(email: string, token: string) {
   if (error) throw new Error(error.message);
 }
 
+/** Keeps the name you play under with your account, so it follows you to every device. */
+export function saveAccountName(name: string) {
+  if (!cloudEnabled) return;
+  // if this fails the device still remembers it, and the next game tries again
+  sb().auth.updateUser({ data: { player_name: name } }).catch(() => { /* offline */ });
+}
+
 export async function signOut() {
   await sb().auth.signOut();
 }

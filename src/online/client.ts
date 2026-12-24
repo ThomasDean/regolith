@@ -24,13 +24,10 @@ export async function updateRoom(id: string, seats: SeatDraft[], corporateEra: b
 export const { joinRoom, leaveRoom, myRooms, fetchRoom, watchRoom, useRoom } = rooms;
 export const play = (req: PlayRequest) => rooms.play<PlayRequest, PlayReply>(req);
 
-// The name you play under and the room you were last in, kept on this device.
-const NAME_KEY = 'regolith-online-name';
+// The room you were last in, kept on this device.
 const ROOM_KEY = 'regolith-online-room';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
-export const savedName = () => get(NAME_KEY) ?? '';
-export const saveName = (n: string) => set(NAME_KEY, n);
 export const lastRoom = () => get(ROOM_KEY);
 export const setLastRoom = (id: string | null) => set(ROOM_KEY, id);
 

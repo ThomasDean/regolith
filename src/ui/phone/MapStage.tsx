@@ -7,6 +7,7 @@ import { Board } from '../Board';
 import { preview, REWARD_PIC, towers, type Tower } from './facts';
 import { stepColor } from './Boards';
 import { GainView, Pict } from './Pict';
+import { useWho } from '../who';
 import type { TableProps } from './types';
 
 function Corner({ w, go }: { w: Tower; go: () => void }) {
@@ -35,10 +36,10 @@ export function MapStage({ t, zoom, tracks }: { t: TableProps; zoom: () => void;
 const BONUS: Record<SpaceBonus, string> = { delegate: 'a delegate', steel: 'steel', titanium: 'titanium', plants: 'plant', card: 'card', heat: 'heat', energy: 'energy', ocean: 'an ocean, for 6 M€', temp: 'a temperature step, for 4 M€', wild: 'resource of your choice' };
 const bonusPic = (b: SpaceBonus) => (b === 'wild' ? 'any' : b === 'card' || b === 'ocean' || b === 'temp' || b === 'delegate' ? b : `res-${b}`);
 /** What a space is called, for the line under the map. */
-function spaceName(s: GameState, sp: Space, viewer: number | null): string {
+function spaceName(s: GameState, sp: Space, me: (pid: number) => boolean): string {
   if (sp.tile) {
     const kind = sp.tile.card ? CARDS[sp.tile.card]?.name ?? 'Special tile' : { ocean: 'Ocean', greenery: 'Greenery', city: 'City', special: 'Special tile' }[sp.tile.kind];
-    return sp.tile.owner === null ? kind : `${sp.tile.owner === viewer ? 'Your' : `${s.players[sp.tile.owner].name}’s`} ${sp.tile.card ? kind : kind.toLowerCase()}`;
+    return sp.tile.owner === null ? kind : `${me(sp.tile.owner) ? 'Your' : `${s.players[sp.tile.owner].name}’s`} ${sp.tile.card ? kind : kind.toLowerCase()}`;
   }
   return sp.name ?? (sp.type === 'ocean' ? 'Reserved for an ocean' : sp.volcanic ? 'Volcanic area' : 'Open land');
 }
@@ -46,6 +47,7 @@ function spaceName(s: GameState, sp: Space, viewer: number | null): string {
 /** The map at full width. While placing, tap a lit space to see what it pays, then place. */
 export function BigMap({ t, onClose }: { t: TableProps; onClose: () => void }) {
   const { view, s, viewer, spacePrompt: pr } = t;
+  const { me } = useWho(view, viewer);
   const [picked, setPicked] = useState<{ id: string; pr: typeof pr } | null>(null);
   // a new question (or the end of one) clears the last pick
   const sel = picked && picked.pr === pr ? picked.id : null;
@@ -66,7 +68,7 @@ export function BigMap({ t, onClose }: { t: TableProps; onClose: () => void }) {
       <div className="pt-big-info" aria-live="polite">
         {sp ? (
           <>
-            <b>{spaceName(view, sp, viewer)}</b>
+            <b>{spaceName(view, sp, me)}</b>
             {can && tried ? (
               <span className="pt-big-gains">
                 {tried.changes.length ? tried.changes.map((c) => <GainView key={c.pic} g={{ pic: c.pic, n: c.to - c.from, label: c.label }} size={20} />) : taking ? 'Goes back to an empty ocean space' : 'Pays nothing extra'}

@@ -15,6 +15,7 @@ import { Coin, FxLine } from '../Symbols';
 import { fmtTemp, RES_LABEL, signed } from '../format';
 import { canConvertHeat, canConvertPlants, cardActionMove, cardQueued, projectMove, SP_ART, SP_EFFECT, toggleCardQueued, whyNot } from '../turn';
 import { PayControl } from '../PayControl';
+import { useWho } from '../who';
 import { BottomSheet } from './BottomSheet';
 import { preview, tagList, twoColumns } from './facts';
 import { actionState } from './Mat';
@@ -156,6 +157,7 @@ export function Projects({ t, done }: { t: TableProps; done: () => void }) {
 // ---------------- everyone ----------------
 export function Everyone({ t, order, look }: { t: TableProps; order: number[]; look: (pid: number) => void }) {
   const { view: s, viewer } = t;
+  const { who } = useWho(s, viewer);
   const sc = new Map(order.map((pid) => [pid, score(s, pid)]));
   type Cell = { v: number; show?: React.ReactNode };
   const rows: { name: React.ReactNode; key: string; cell: (pid: number) => Cell }[] = [
@@ -171,7 +173,7 @@ export function Everyone({ t, order, look }: { t: TableProps; order: number[]; l
   return (
     <div className="pt-all">
       <table>
-        <thead><tr><th scope="col">Production, stock</th>{order.map((pid) => <th key={pid} scope="col"><button type="button" onClick={() => look(pid)} style={{ ['--pc' as string]: s.players[pid].color }}>{pid === viewer ? 'You' : s.players[pid].name}</button></th>)}</tr></thead>
+        <thead><tr><th scope="col">Production, stock</th>{order.map((pid) => <th key={pid} scope="col"><button type="button" onClick={() => look(pid)} style={{ ['--pc' as string]: s.players[pid].color }}>{who(pid)}</button></th>)}</tr></thead>
         <tbody>
           {rows.map((r) => {
             const cells = order.map((pid) => r.cell(pid));
