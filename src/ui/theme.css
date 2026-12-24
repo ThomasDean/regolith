@@ -104,7 +104,7 @@ body:has(.regolith) { background: #120d11; }
 .regolith .gauge-read { font-size: 1.12rem; font-weight: 700; min-width: 3.1em; }
 .regolith .gauge-name { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .regolith .tube {
-  --len: 330px; width: 22px; background: linear-gradient(90deg, #0c0709, #241a1e 45%, #0f090b);
+  --len: 356px; width: 22px; background: linear-gradient(90deg, #0c0709, #241a1e 45%, #0f090b);
   box-shadow: 0 0 0 2px #3a251c, 0 0 0 3.5px var(--copper), 0 0 0 4.5px #2c1a12, inset 0 4px 10px rgba(0, 0, 0, 0.8);
 }
 .regolith .tube-fill { left: 3px; right: 3px; bottom: 3px; height: calc(var(--f) * (100% - 6px)); }
@@ -113,8 +113,48 @@ body:has(.regolith) { background: #120d11; }
 .regolith .tube.venus .tube-fill { background-image: linear-gradient(to top, #7a4a22, #dca04a 50%, #fbe7b4); }
 .regolith .tube-fill::after { left: 3px; width: 4px; background: linear-gradient(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.12)); }
 .regolith .tube-tick { left: 5px; right: 5px; background: rgba(255, 236, 210, 0.22); }
-.regolith .tube-bonus { left: calc(100% + 6px); width: 9px; height: 9px; border-color: var(--gold); }
-.regolith .tube-bonus.got { background: var(--gold); box-shadow: 0 0 8px rgba(237, 185, 81, 0.8); }
+/* bonus plates: a picture of the reward, hung on the step that pays it */
+.regolith .tube-bonus {
+  left: calc(100% + 6px); bottom: calc(var(--p) * 100% - 16px); width: 32px; height: 32px; transform: none; display: grid; place-items: center; z-index: 1;
+  border: 1.5px solid rgba(255, 205, 160, 0.5); border-radius: 9px; background: linear-gradient(180deg, #46343a, #2a1f23); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.regolith .tube-bonus::before { content: ''; position: absolute; right: 100%; top: 50%; width: 7px; height: 2px; margin-top: -1px; background: rgba(255, 205, 160, 0.6); }
+.regolith .tube-bonus.next { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 14px rgba(237, 185, 81, 0.55); }
+.regolith .tube-bonus.next::before { background: var(--gold); }
+.regolith .tube-bonus.got { background: #1c1417; border-color: rgba(255, 205, 160, 0.2); box-shadow: none; }
+.regolith .tube-bonus.got .reward-art { filter: grayscale(1); opacity: 0.45; }
+.regolith .tube-bonus.got::after {
+  content: ''; position: absolute; right: -5px; bottom: -5px; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 0 0 1.5px #1a1215;
+  background: #6f8a3c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3 5.2 8.5 9 4' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100%;
+}
+.gauges .gauge:has(.tube-bonus) { margin-right: 32px; }
+.reward-art { position: relative; display: inline-grid; place-items: center; flex: none; }
+.reward-art > * { grid-area: 1 / 1; }
+.reward-art .token { width: 100%; height: 100%; }
+.reward-tile { width: 100%; height: 128%; margin-top: -28%; object-fit: contain; }
+.reward-loop, .reward-up { position: absolute; right: -4%; bottom: -4%; width: 48%; height: 48%; }
+:is(.reward-loop, .reward-up) circle { fill: #2b1f24; stroke: var(--copper-lit); stroke-width: 0.9; }
+:is(.reward-loop, .reward-up) path { fill: none; stroke: #ffe0b8; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.reward-up circle { fill: #b9472c; }
+.gauges-wrap { display: grid; gap: 10px; align-content: start; }
+.next-bonus { display: grid; gap: 8px; padding: 10px 12px; border: 0; border-radius: var(--radius-m); color: var(--text); text-align: left; background: var(--plate); box-shadow: var(--edge), 0 8px 20px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.next-bonus:hover { box-shadow: inset 0 0 0 1px var(--copper-lit), 0 8px 20px rgba(0, 0, 0, 0.35); }
+.next-bonus-title { font: 600 0.86rem var(--display); color: var(--muted); }
+.next-bonus-item { display: flex; align-items: center; gap: 9px; line-height: 1.15; }
+.next-bonus-item b { display: block; font: 700 0.95rem/1.15 var(--display); }
+.next-bonus-item small { color: var(--muted); font-size: 0.78rem; }
+.next-bonus-item.soon small { color: var(--gold); font-weight: 700; }
+.reward-intro { margin: 0 0 6px; color: var(--muted); }
+.reward-track h3 { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 1.12rem; }
+.reward-track h3 small { font: 400 0.86rem var(--body); color: var(--muted); }
+.reward-track ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.reward-track li { display: grid; grid-template-columns: 48px 3.6em 1fr; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 9px; background: rgba(0, 0, 0, 0.28); }
+.reward-track li.soon { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.reward-track li.got { opacity: 0.6; }
+.reward-track li.got .reward-art { filter: grayscale(0.9); }
+.reward-at { font: 700 1.15rem var(--display); }
+.reward-what small { display: block; color: var(--muted); font-size: 0.84rem; }
+.reward-track li.soon small { color: var(--gold); font-weight: 700; }
 .regolith .gauge-oceans { gap: 5px; }
 .regolith .ocean-dot { width: 28px; height: 31px; background: #0f090b; box-shadow: none; position: relative; }
 .regolith .ocean-dot::before { content: ''; position: absolute; inset: 2px; clip-path: inherit; background: #2a1e22; }
@@ -370,7 +410,21 @@ body:has(.regolith) { background: #120d11; }
   .regolith .tube.oxy .tube-fill { background-image: linear-gradient(to right, #2f6d78, #6fb59a 55%, #d8f0a8); }
   .regolith .tube.venus .tube-fill { background-image: linear-gradient(to right, #7a4a22, #dca04a 50%, #fbe7b4); }
   .regolith .tube-tick { left: calc(var(--p) * 100%); right: auto; top: 4px; bottom: 4px; }
-  .regolith .tube-bonus { left: calc(var(--p) * 100% - 4px); top: -13px; }
+  /* on a phone the plates stand on top of the bar */
+  .regolith .gauge { column-gap: 8px; }
+  .regolith .gauge-oceans { min-width: 0; gap: 3px; }
+  .regolith .gauge-oceans .ocean-dot { flex: 0 1 23px; width: auto; min-width: 0; height: auto; aspect-ratio: 23 / 26; }
+  .regolith .tube-bonus { left: calc(var(--p) * 100% - 13px); top: -31px; bottom: auto; width: 26px; height: 26px; border-radius: 7px; }
+  .regolith .tube-bonus .reward-art { width: 21px !important; height: 21px !important; }
+  .regolith .tube-bonus::before { right: auto; left: 50%; top: 100%; width: 2px; height: 6px; margin: 0 0 0 -1px; }
+  .regolith .tube-bonus.got::after { width: 13px; height: 13px; right: -4px; bottom: -4px; }
+  .gauges .gauge:has(.tube-bonus) { margin: 24px 0 0; }
+  .next-bonus { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 9px 10px; }
+  .next-bonus-title { display: none; }
+  .next-bonus:not(:has(.next-bonus-item)) .next-bonus-title { display: block; }
+  .next-bonus-item { gap: 6px; min-width: 0; }
+  .next-bonus-item b { font-size: 0.84rem; }
+  .next-bonus-item small { font-size: 0.75rem; display: block; }
   .regolith .ocean-dot { width: 21px; height: 23px; }
   .regolith .mebar { padding: 6px 10px 6px 14px; gap: 5px; }
   .regolith .mebar .res-grid { gap: 5px; }
