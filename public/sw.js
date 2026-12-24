@@ -2,6 +2,8 @@
 // handles Web Push for online games: shows "your move" notifications and sets the Home Screen
 // badge to the number of games waiting on you. Plain JS, served as-is from the site root.
 const CACHE = 'regolith-v1';
+// The games' pictures change only when they are rendered again: bump this name when they are.
+const ART = 'regolith-art-1';
 const SCOPE = self.registration.scope; // e.g. https://playboardgames.vercel.app/
 
 self.addEventListener('install', (event) => {
@@ -14,7 +16,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== ART).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -49,6 +51,17 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        return res;
+      })),
+    );
+    return;
+  }
+
+  // Pictures: keep the first copy, so a card seen once also shows offline.
+  if (url.pathname.startsWith('/art/')) {
+    event.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res.ok && /^image\//.test(res.headers.get('Content-Type') || '')) { const copy = res.clone(); caches.open(ART).then((c) => c.put(req, copy)); }
         return res;
       })),
     );

@@ -99,7 +99,7 @@ function ActiveRow({ g }: { g: ActiveGame }) {
   );
 }
 
-// ---------------------------------------------------------------- art (drawn here, no images)
+// ---------------------------------------------------------------- art (Regolith's is rendered, see art/; the rest is drawn here)
 
 function HubMark() {
   return (
@@ -114,30 +114,14 @@ function HubMark() {
 
 export function MiniMark({ id }: { id: GameId }) {
   return id === 'regolith' ? (
-    <svg viewBox="0 0 32 32" width="32" height="32"><polygon points="16,2 29,9.5 29,22.5 16,30 3,22.5 3,9.5" fill="#c79a62" stroke="#1d2840" strokeWidth="2" /><circle cx="16" cy="16" r="6" fill="#c4472f" /></svg>
+    <img src={`${import.meta.env.BASE_URL}art/planets/tharsis-thumb.webp`} alt="" width="36" height="36" />
   ) : (
     <svg viewBox="0 0 32 32" width="32" height="32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#123a52" /><path d="M2 14c5-3 9 3 14 0s9-3 14 0v16H2Z" fill="#0b2233" /><path d="M8 19c3-3 8-3 11 0-3 3-8 3-11 0Zm11 0 5-3v6Z" fill="#7fd1c7" /></svg>
   );
 }
 
 function TileArt({ id }: { id: GameId }) {
-  if (id === 'regolith') {
-    return (
-      <svg viewBox="0 0 320 160" className="tile-art" aria-hidden="true">
-        <defs>
-          <radialGradient id="tr-planet" cx="40%" cy="35%" r="70%"><stop offset="0" stopColor="#e07a4f" /><stop offset="0.6" stopColor="#b5452c" /><stop offset="1" stopColor="#5e1f19" /></radialGradient>
-          <linearGradient id="tr-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#101828" /><stop offset="1" stopColor="#1d2840" /></linearGradient>
-        </defs>
-        <rect width="320" height="160" fill="url(#tr-sky)" />
-        {[[30, 20], [70, 120], [280, 30], [250, 130], [150, 14], [300, 90], [18, 90]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 3 ? 1 : 1.6} fill="#ece5d8" opacity="0.7" />)}
-        <circle cx="160" cy="92" r="64" fill="url(#tr-planet)" />
-        <path d="M108 70c18 8 40 4 58-3s38-4 50 6" stroke="#f0a37a" strokeWidth="3" fill="none" opacity="0.5" />
-        <path d="M118 112c14-6 28 2 44-2s30-10 42-2" stroke="#3e7bb6" strokeWidth="7" fill="none" strokeLinecap="round" opacity="0.85" />
-        <circle cx="136" cy="86" r="6" fill="#5f9d50" /><circle cx="148" cy="92" r="5" fill="#5f9d50" /><circle cx="190" cy="78" r="5" fill="#5f9d50" />
-        <polygon points="176,96 184,91 192,96 192,105 184,110 176,105" fill="#ece5d8" stroke="#1d2840" strokeWidth="1.5" />
-      </svg>
-    );
-  }
+  if (id === 'regolith') return <img src={`${import.meta.env.BASE_URL}art/hero-barren.webp`} alt="" className="tile-art tile-photo" />;
   return (
     <svg viewBox="0 0 320 160" className="tile-art" aria-hidden="true">
       <defs>

@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://localhost:5173/regolith';
 const out = process.argv[3] ?? '.';
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const errors = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 960 } });
 const d = await ctx.newPage();

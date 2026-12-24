@@ -60,16 +60,18 @@ const TAG_GLYPH: Record<Tag, React.ReactNode> = {
   event: <path d="M8 1 9.6 5.4 14 4 11.2 7.8 15 10.2 10.4 10.4 10 15 7.6 11.2 4 14 4.8 9.8 1 7.4 5.6 6.4Z" fill="currentColor" />,
 };
 
-/** Tag badge: a round coloured disc with the tag's glyph. */
+/** Tag badge: a hexagonal mission patch, stitched round the edge, with the tag's glyph. */
 export function TagIcon({ tag, size = 18, title }: { tag: Tag; size?: number; title?: string }) {
   const bg = TAG_COLOR[tag];
   const light = tag === 'science' || tag === 'microbe' || tag === 'city';
-  const fg = light ? '#1d2840' : '#f6efe1';
+  const fg = light ? '#2a1a16' : '#fff6e8';
   return (
     <svg viewBox="0 0 20 20" width={size} height={size} className="tag-icon" role="img" aria-label={title ?? `${tag} tag`}
       style={{ ['--glyph-bg' as string]: bg }}>
-      <circle cx="10" cy="10" r="9.4" fill={bg} stroke="rgba(0,0,0,0.45)" strokeWidth="1" />
-      <g transform="translate(2 2)" color={fg}>{TAG_GLYPH[tag]}</g>
+      <path d="M10 0.5 18.4 5.2v9.6L10 19.5 1.6 14.8V5.2Z" fill={bg} stroke="#1a0f0c" strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M10 0.9 18 5.4v4.6H2V5.4Z" fill="#fff" opacity="0.14" />
+      <path d="M10 2 17 6v8l-7 4-7-4V6Z" fill="none" stroke={light ? '#1a0f0c' : '#fff'} strokeOpacity="0.32" strokeWidth="0.6" strokeDasharray="1.3 0.9" />
+      <g transform="translate(3.2 3.2) scale(0.85)" color={fg}>{TAG_GLYPH[tag]}</g>
     </svg>
   );
 }

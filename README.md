@@ -198,7 +198,10 @@ src/ui/           React UI: SVG map, gauges, player boards, hand, dialogs, cloud
   Setup.tsx       Expansion toggles, map picker and milestone/award slots (menu and online lobby)
   Expansions.tsx  Colonies panel (tracks, colonies, fleets, trading) and Turmoil panel (parties, government, events)
   Analytics.tsx   End-of-game charts and stats
-  CardArt.tsx     Generated illustration for every card (scene from its subject, seeded variation)
+  theme.css       Regolith's look: surfaces, cards, board, instruments
+  Art.tsx         Card paintings, corporation crests, resource tokens, medals
+  scene.ts        What each card's picture shows
+  CardArt.tsx     Drawn stand-in for a painting that can't load
   Icons.tsx       Tag and resource glyphs
   Fx.tsx          Effects: card-play showcase, animated numbers, toasts, banners, confetti
   Gallery.tsx     Every card's artwork (menu link, or open the site with #gallery)
@@ -217,7 +220,19 @@ The engine is a reducer: `applyAction(state, action) -> state`. Card effects com
 
 ## Artwork and effects
 
-All artwork is original and drawn in code; none of the publisher's art is used. Each card gets an illustration generated from its id, tags and name: the subject picks a scene (an impact, a kelp bed, a reactor, a gas giant, a microscope view…) and a seeded random generator varies the palette, horizon, layout and props, so every card looks different but the same card always looks the same. Corporations get a crest with their monogram. The map sits on an illustrated planet that turns greener as the parameters rise, and tiles are drawn as small vignettes.
+All artwork is original; none of the publisher's art is used or imitated. It is rendered by the small ray-marcher in `art/` into `public/art/` (WebP, about 5 MB in all, loaded picture by picture as needed):
+
+| Program | Draws |
+|---|---|
+| `art/planet.c` | Each map's globe, barren and living, with its ocean areas in real basins, volcanic areas as mountains and the ice cap at the right pole; the game fades from one to the other as the parameters rise. Also the small worlds in the Colonies panel. |
+| `art/tiles.c` | The hex tiles (several oceans, forests and cities, and a model per special tile) and the resource tokens. |
+| `art/scenes.c` | A painting for every card, plus the key art. The card's id seeds the scene; its subject (`src/ui/scene.ts`) picks the setting and props. |
+
+`python3 art/build.py` renders everything (about 10 minutes on two cores; needs gcc and Python with Pillow and numpy). `python3 art/build.py cards my-card,other-card` does just some, which is all a new card needs. After re-rendering, raise the `ART` cache name in `public/sw.js` so installed apps fetch the new pictures.
+
+In the app, `src/ui/Art.tsx` serves the pictures: card art, corporation crests (drawn from the id: badge shape, metal, enamel and monogram), tokens and medals. Custom cards borrow a painting with the same subject. If a picture can't load (the single-file build has none), the older drawn art in `CardArt.tsx` and plain tile shapes stand in. The look is in `src/ui/theme.css`, scoped to `.regolith` so the hub and Fathom keep theirs; `styles.css` holds layout and behaviour.
+
+To review the screens: `npx tsx scripts/ui-state.ts 7 > mid.json` makes a mid-game position (also `exp.json` with expansions and `over.json` for a finished game), and `node scripts/ui-shots.mjs http://localhost:4173 <outdir> <statedir>` photographs every screen at desktop and phone sizes.
 
 During play: a played card swells to the middle of the screen and flies to its owner's panel, tiles drop onto the map (oceans flood in, greeneries sprout, cities rise), numbers count up with a floating +/−, the planet flashes when a global parameter moves, and banners mark each generation and your turn. Milestones and awards get a trophy toast and the winner gets confetti. CPUs pause briefly after a showcase so you can read the card. Turn effects off with the **Effects** switch in the top bar; they also start off when your system asks for reduced motion.
 

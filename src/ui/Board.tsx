@@ -2,23 +2,13 @@ import { memo, useState } from 'react';
 import { maxOceans, maxOxy, maxTemp } from '../engine/board';
 import type { GameState, Space } from '../engine/types';
 import { CARDS } from '../engine/cards';
-import { hashStr, rng } from './CardArt';
+import { Pic, SvgPic } from './Art';
+import { boardGeometry, hexCentre, hexPath, R } from './boardGeometry';
 import { resGlyph } from './Icons';
+import { hashStr, rng } from './scene';
 import { TileGlyph } from './Symbols';
 
-const R = 30; // hex radius
-const W = Math.sqrt(3) * R;
-const PAD = 8;
-const M = 34; // margin around the map for the planet rim
-
-export function hexCentre(sp: Space): [number, number] {
-  return [PAD + W / 2 + (sp.x * W) / 2, PAD + R + sp.row * R * 1.5];
-}
-const hexPath = (cx: number, cy: number, r = R) =>
-  Array.from({ length: 6 }, (_, i) => {
-    const a = (Math.PI / 180) * (60 * i - 30);
-    return `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
-  }).join(' ');
+const M = 30; // margin around the map for the planet's rim and its halo
 
 /** Lighten (amt > 0) or darken (amt < 0) a #rrggbb colour. */
 function shade(hex: string, amt: number): string {
@@ -44,7 +34,7 @@ function OwnerCube({ cx, cy, color, size = 7 }: { cx: number; cy: number; color:
       <path d={left} fill={shade(color, -0.28)} />
       <path d={right} fill={shade(color, -0.45)} />
       <path d={top} fill={shade(color, 0.22)} />
-      <path d={`${top} ${left} ${right}`} fill="none" stroke="#14182a" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d={`${top} ${left} ${right}`} fill="none" stroke="#160d0c" strokeWidth="1.1" strokeLinejoin="round" />
     </g>
   );
 }
@@ -53,8 +43,8 @@ function OwnerCube({ cx, cy, color, size = 7 }: { cx: number; cy: number; color:
 function OwnerRim({ cx, cy, color }: { cx: number; cy: number; color: string }) {
   return (
     <g pointerEvents="none">
-      <polygon points={hexPath(cx, cy, R - 3)} fill="none" stroke="#14182a" strokeWidth={6.4} />
-      <polygon points={hexPath(cx, cy, R - 3)} fill="none" stroke={color} strokeWidth={4} />
+      <polygon points={hexPath(cx, cy, R - 1.8)} fill="none" stroke="#160d0c" strokeWidth={4.6} strokeLinejoin="round" />
+      <polygon points={hexPath(cx, cy, R - 1.8)} fill="none" stroke={color} strokeWidth={2.9} strokeLinejoin="round" />
     </g>
   );
 }
@@ -63,31 +53,23 @@ const GEO = new Map<number, ReturnType<typeof geometry>>();
 /** Cached per map shape (the standard maps share one). */
 const geometryOf = (board: Space[]) => GEO.get(board.length) ?? GEO.set(board.length, geometry(board)).get(board.length)!;
 
-/** Map geometry: widest row and number of rows set the drawing size (Amazonis Planitia is bigger). */
+/** Geometry plus a fixed field of stars around the planet. */
 function geometry(board: Space[]) {
-  const mars = board.filter((x) => x.type !== 'off');
-  const rows = Math.max(...mars.map((x) => x.row)) + 1;
-  const widest = Math.max(...mars.map((x) => x.x)) / 2 + 1;
-  const BOARD_W = PAD * 2 + W * widest;
-  const BOARD_H = PAD * 2 + R * 2 + (rows - 1) * R * 1.5;
-  const CX = BOARD_W / 2, CY = BOARD_H / 2, PLANET_R = BOARD_H / 2 + 22;
-  // fixed backdrop: stars outside the disc, craters on it
+  const g = boardGeometry(board);
   const r1 = rng(7);
-  const STARS = Array.from({ length: 90 }, () => {
-    const x = -M + r1() * (BOARD_W + 2 * M), y = -M + r1() * (BOARD_H + 2 * M);
-    return { x, y, s: 0.4 + r1() * 1.1, o: 0.3 + r1() * 0.7, tw: r1() > 0.8 };
-  }).filter((st) => Math.hypot(st.x - CX, st.y - CY) > PLANET_R + 6);
-  const r2 = rng(11);
-  const CRATERS = Array.from({ length: 26 }, () => {
-    const a = r2() * Math.PI * 2, d = Math.sqrt(r2()) * (PLANET_R - 12);
-    return { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, r: 3 + r2() * 13 };
-  });
-  return { BOARD_W, BOARD_H, CX, CY, PLANET_R, STARS, CRATERS };
+  const STARS = Array.from({ length: 70 }, () => {
+    const x = -M + r1() * (g.BOARD_W + 2 * M), y = -M + r1() * (g.BOARD_H + 2 * M);
+    return { x, y, s: 0.3 + r1() * 0.9, o: 0.25 + r1() * 0.6, tw: r1() > 0.8 };
+  }).filter((st) => Math.hypot(st.x - g.CX, st.y - g.CY) > g.PLANET_R + 8);
+  return { ...g, STARS };
 }
 
 function Bonus({ kinds, cx, cy }: { kinds: string[]; cx: number; cy: number }) {
+  if (!kinds.length) return null;
+  const wide = kinds.some((k) => k === 'ocean' || k === 'temp') ? 36 : kinds.length * 14 + 7;
   return (
     <g aria-hidden="true" className="hex-bonus">
+      <rect x={cx - wide / 2} y={cy - 0.8} width={wide} height="17.6" rx="8.8" className="bonus-plate" />
       {kinds.map((k, i) => {
         const x = cx + (i - (kinds.length - 1) / 2) * 14;
         const y = cy + 8;
@@ -126,99 +108,52 @@ function Bonus({ kinds, cx, cy }: { kinds: string[]; cx: number; cy: number }) {
   );
 }
 
-/** Marks a volcanic area (where Lava Flows and some cities must go). */
+/** Marks a volcanic area (where Lava Flows and some cities must go). The mountain itself is in the terrain. */
 function Volcano({ cx, cy }: { cx: number; cy: number }) {
   return (
     <g className="volcano" transform={`translate(${cx} ${cy})`}>
       <title>Volcanic area</title>
-      <path d="M-9,4 L-3.2,-4 h6.4 L9,4Z" fill="#6b3a1e" stroke="#2e1608" strokeWidth="0.9" strokeLinejoin="round" />
-      <path d="M-3.2,-4 h6.4 l-1.1,1.6 q-1,2.6 -1.8,0.4 q-0.9,2.8 -1.6,-0.2Z" fill="#ff7a2e" />
-      <path d="M-1.2,-5.2 q-2.4,-2.4 0,-4.6 M1.4,-5.2 q2.4,-2 0.6,-4.4" fill="none" stroke="#f3ecdd" strokeWidth="1" strokeLinecap="round" opacity="0.75" />
+      <circle r="6.4" fill="#2a1210" stroke="#ff9a52" strokeWidth="1.1" />
+      <path d="M-4.4,3.2 L-1.4,-1.8 h2.8 L4.4,3.2Z" fill="#ff8a3c" />
+      <path d="M-0.8,-2.6 q-1.2,-1.2 0,-2.4 M1,-2.6 q1.2,-1 0.2,-2.2" fill="none" stroke="#ffd9a8" strokeWidth="0.8" strokeLinecap="round" />
     </g>
   );
 }
 
-// glyph for special tiles, chosen from the card's subject
-function specialGlyph(card: string | undefined, cx: number, cy: number) {
-  const n = card ?? '';
-  const ink = '#1d2840';
-  if (/mine|mining/.test(n)) return <path d={`M${cx - 9},${cy + 8} l12,-12 m-4,-4 q8,-2 12,4 m-8,-4 q2,8 -4,12`} fill="none" stroke={ink} strokeWidth="2.6" strokeLinecap="round" />;
-  if (/nuclear/.test(n)) return <g fill={ink}>{[0, 120, 240].map((a) => <path key={a} d={`M${cx},${cy} l-5,-9 a10,10 0 0 1 10,0Z`} transform={`rotate(${a} ${cx} ${cy})`} />)}<circle cx={cx} cy={cy} r="2.2" fill="#f3ecdd" /></g>;
-  if (/lava|mohole/.test(n)) return <path d={`M${cx - 11},${cy + 8} l8,-14 h6 l8,14Z M${cx - 2},${cy - 6} q-2,-5 2,-8 q4,3 2,8`} fill={ink} />;
-  if (/preserve|habitat|park/.test(n)) return <path d={`M${cx - 8},${cy + 8} C${cx - 8},${cy - 2} ${cx - 2},${cy - 9} ${cx + 9},${cy - 9} c0,10 -6,17 -17,17Zm0,0 9,-9`} fill={ink} />;
-  if (/restricted/.test(n)) return <g fill="none" stroke={ink} strokeWidth="2.6"><circle cx={cx} cy={cy} r="9" /><path d={`M${cx - 6},${cy + 6} l12,-12`} /></g>;
-  if (/commercial/.test(n)) return <g><circle cx={cx} cy={cy} r="9" fill="#e3b341" stroke={ink} strokeWidth="1.6" /><path d={`M${cx - 4},${cy + 4} v-8 l4,4 l4,-4 v8`} fill="none" stroke={ink} strokeWidth="1.8" /></g>;
-  if (/industrial/.test(n)) return <g fill={ink}><circle cx={cx} cy={cy} r="7" />{Array.from({ length: 8 }, (_, k) => <rect key={k} x={cx - 2} y={cy - 11} width="4" height="5" transform={`rotate(${k * 45} ${cx} ${cy})`} />)}<circle cx={cx} cy={cy} r="2.6" fill="#f3ecdd" /></g>;
-  if (/ecological|zone/.test(n)) return <path d={`M${cx - 10},${cy + 6} q4,-12 10,-4 q6,-10 10,4Z`} fill={ink} />;
-  return <path d={`M${cx},${cy - 10} l3,7 h7 l-6,4 l2,7 l-6,-4 l-6,4 l2,-7 l-6,-4 h7Z`} fill={ink} />;
+/** The model for a tile: oceans, greeneries and cities vary by space, special tiles by what was built. */
+function tileModel(sp: Space): string {
+  const t = sp.tile!;
+  const vary = (n: number) => 1 + (hashStr(sp.id) % n);
+  if (t.kind === 'ocean') return `ocean-${vary(4)}`;
+  if (t.kind === 'greenery') return `greenery-${vary(4)}`;
+  const c = t.card ?? '';
+  if (t.kind === 'city') return c === 'capital' ? 'capital-1' : `city-${vary(4)}`;
+  const special: [RegExp, string][] = [
+    [/mine|mining/, `mine-${vary(2)}`], [/nuclear/, 'nuclear-1'], [/lava/, 'lava-1'], [/mohole/, 'mohole-1'], [/preserve|habitat|park/, 'preserve-1'],
+    [/restricted/, 'restricted-1'], [/commercial/, 'commercial-1'], [/industrial/, 'industrial-1'], [/ecological/, 'ecological-1'], [/deimos/, 'deimos-1'],
+  ];
+  return special.find(([re]) => re.test(c))?.[1] ?? 'special-1';
 }
+const TILE_BASE = { ocean: '#2f86a8', greenery: '#5d8a3a', city: '#8f8378', special: '#b98150' } as const;
 
+/** A placed tile. The picture is a little taller than the hex so towers and treetops lean over the row behind. */
 function TileArt({ s, sp, cx, cy, fresh }: { s: GameState; sp: Space; cx: number; cy: number; fresh: boolean }) {
   const t = sp.tile!;
   const owner = t.owner !== null ? s.players[t.owner] : null;
-  const cls = `tile tile-${t.kind} ${fresh ? 'tile-new' : ''}`;
-  if (t.kind === 'ocean') {
-    return (
-      <g className={cls}>
-        <polygon points={hexPath(cx, cy, R - 1)} fill="url(#seaTile)" stroke="#9fd0f0" strokeWidth="1" />
-        <g className="waves">
-          {[-8, 0, 8].map((dy, i) => (
-            <path key={dy} d={`M${cx - 18},${cy + dy} q 4.5,-4 9,0 t 9,0 t 9,0 t 9,0`} fill="none" stroke="#cfe8f8" strokeWidth={1.4} strokeLinecap="round" opacity={0.75 - i * 0.12} />
-          ))}
-        </g>
-        <path d={`M${cx - 6},${cy - 15} l5,-2 l4,1 l-2,3Z`} fill="#eef7fb" opacity="0.9" />
-        <title>Ocean (no owner)</title>
-      </g>
-    );
-  }
-  if (t.kind === 'greenery') {
-    const r = rng(hashStr(sp.id));
-    const trees = [[-9, 4], [6, -7], [7, 8], [-2, -4]].map(([dx, dy]) => [cx + dx + (r() - 0.5) * 3, cy + dy + (r() - 0.5) * 3, 0.85 + r() * 0.3]);
-    return (
-      <g className={cls}>
-        <polygon points={hexPath(cx, cy, R - 1)} fill="url(#leafTile)" />
-        {trees.map(([x, y, sc], i) => (
-          i % 2 === 0
-            ? <g key={i}><rect x={x - 0.9} y={y + 1} width="1.8" height="4" fill="#3a2418" /><circle cx={x} cy={y - 1} r={5.5 * sc} fill="#3f7a3a" stroke="#24451c" strokeWidth="0.8" /><circle cx={x - 1.8} cy={y - 2.8} r={1.8 * sc} fill="#9cc35a" opacity="0.6" /></g>
-            : <g key={i}><rect x={x - 0.8} y={y + 3} width="1.6" height="3" fill="#3a2418" /><path d={`M${x},${y - 9 * sc} l${5 * sc},${12 * sc} h${-10 * sc}Z`} fill="#2f6a3c" stroke="#1d3f1a" strokeWidth="0.8" /></g>
-        ))}
-        <OwnerRim cx={cx} cy={cy} color={owner!.color} />
-        <OwnerCube cx={cx} cy={cy - R + 13} color={owner!.color} />
-        <title>{`Greenery · ${owner!.name}`}</title>
-      </g>
-    );
-  }
-  if (t.kind === 'city') {
-    const r = rng(hashStr(sp.id + 'c'));
-    const towers = [[-11, 12], [-4, 18], [3, 14], [9, 9]].map(([dx, h]) => [cx + dx, h + r() * 6]);
-    return (
-      <g className={cls}>
-        <polygon points={hexPath(cx, cy, R - 1)} fill="url(#cityTile)" />
-        {towers.map(([x, h], i) => (
-          <g key={i}>
-            <rect x={x - 3} y={cy + 9 - h} width="6" height={h} fill={i % 2 ? '#3a3f55' : '#4a4e66'} />
-            {Array.from({ length: Math.floor(h / 4) }, (_, j) => <rect key={j} x={x - 1.6 + (j % 2) * 2} y={cy + 11 - h + j * 3.6} width="1.3" height="1.3" fill="#ffd27a" />)}
-          </g>
-        ))}
-        <path d={`M${cx - 17},${cy + 10} a17,15 0 0 1 34,0Z`} fill="#bfe9ff" opacity="0.35" stroke="#e8f8ff" strokeWidth="1" />
-        <path d={`M${cx - 11},${cy - 1} a10,9 0 0 1 7,-5`} fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="1.2" />
-        <OwnerRim cx={cx} cy={cy} color={owner!.color} />
-        <OwnerCube cx={cx} cy={cy - R + 13} color={owner!.color} />
-        {t.card === 'capital' && <text x={cx} y={cy + 20} textAnchor="middle" className="tile-label">Capital</text>}
-        <title>{`${t.card ? CARDS[t.card]?.name ?? 'City' : 'City'} · ${owner!.name}`}</title>
-      </g>
-    );
-  }
-  const name = t.card ? CARDS[t.card]?.name ?? '' : '';
+  const named = t.card ? CARDS[t.card]?.name : undefined;
+  const what = named ?? { ocean: 'Ocean', greenery: 'Greenery', city: 'City', special: 'Special tile' }[t.kind];
   return (
-    <g className={cls}>
-      <polygon points={hexPath(cx, cy, R - 1)} fill={owner?.color ?? '#888'} />
-      <polygon points={hexPath(cx, cy, R - 1)} fill="url(#specialSheen)" />
-      <polygon points={hexPath(cx, cy, R - 1)} fill="none" stroke="#14182a" strokeWidth="1.6" />
-      <polygon points={hexPath(cx, cy, R - 7)} fill="#f3ecdd" opacity="0.88" stroke="#1d2840" strokeWidth="1.5" />
-      {specialGlyph(t.card, cx, cy + 3)}
-      {owner && <OwnerCube cx={cx} cy={cy - R + 11} color={owner.color} size={6} />}
-      <title>{`${name || 'Special tile'}${owner ? ` · ${owner.name}` : ''}`}</title>
+    <g className={`tile tile-${t.kind} ${fresh ? 'tile-new' : ''}`}>
+      <polygon points={hexPath(cx, cy, R - 1.6)} fill={TILE_BASE[t.kind]} />
+      <SvgPic path={`tiles/${tileModel(sp)}`} x={cx - R} y={cy - R * 1.5} width={R * 2} height={R * 2.56} />
+      {t.kind === 'ocean' && (
+        <g className="waves" aria-hidden="true">
+          {[-9, 7].map((dy) => <path key={dy} d={`M${cx - 15},${cy + dy} q3.8,-2.6 7.5,0 t7.5,0 t7.5,0 t7.5,0`} fill="none" stroke="#e8fbff" strokeWidth="0.9" strokeLinecap="round" opacity="0.35" />)}
+        </g>
+      )}
+      {owner && <OwnerRim cx={cx} cy={cy} color={owner.color} />}
+      {owner && <OwnerCube cx={cx} cy={cy + R * 0.60} color={owner.color} size={6.4} />}
+      <title>{owner ? `${what} · ${owner.name}` : `${what} (no owner)`}</title>
     </g>
   );
 }
@@ -240,66 +175,25 @@ export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: P
   const [focus, setFocus] = useState<number | null>(null);
   const mars = s.board.filter((x) => x.type !== 'off');
   const off = s.board.filter((x) => x.type === 'off');
-  const { BOARD_W, BOARD_H, CX, CY, PLANET_R, STARS, CRATERS } = geometryOf(s.board);
-  // terraforming progress warms the planet's colour
+  const { BOARD_W, BOARD_H, CX, CY, PLANET_R, STARS } = geometryOf(s.board);
+  const map = s.options.board ?? 'tharsis';
+  const G = PLANET_R * 1.1; // the painting includes a margin for the halo (PAD in art/planet.c)
+  // how far along the terraforming is: how much of the living planet shows
   const progress = ((s.temperature + 30) / (maxTemp(s) + 30) + s.oxygen / maxOxy(s) + s.oceans / maxOceans(s)) / 3;
   return (
     <div className="board-wrap">
       <svg viewBox={`${-M} ${-M} ${BOARD_W + 2 * M} ${BOARD_H + 2 * M}`} className="board" role="img" aria-label="Map of Mars" style={{ ['--progress' as string]: progress }}>
         <defs>
-          <radialGradient id="planet" cx="40%" cy="35%" r="70%">
-            <stop offset="0%" stopColor="#c8673c" />
-            <stop offset="70%" stopColor="#8e3a22" />
-            <stop offset="100%" stopColor="#4e1c12" />
-          </radialGradient>
-          <radialGradient id="atmo" cx="50%" cy="50%" r="50%">
-            <stop offset="88%" stopColor="#ff9a6a" stopOpacity="0" />
-            <stop offset="95%" stopColor="#ffb08a" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#6ab8ff" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="dust" cx="45%" cy="35%" r="75%">
-            <stop offset="0%" stopColor="#e2b47c" />
-            <stop offset="100%" stopColor="#b47a46" />
-          </radialGradient>
-          <radialGradient id="basin" cx="50%" cy="40%" r="70%">
-            <stop offset="0%" stopColor="#4a5a80" />
-            <stop offset="100%" stopColor="#2b3a5c" />
-          </radialGradient>
-          <linearGradient id="seaTile" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#4b94d4" />
-            <stop offset="1" stopColor="#1d4a86" />
-          </linearGradient>
-          <radialGradient id="leafTile" cx="45%" cy="35%" r="75%">
-            <stop offset="0" stopColor="#8fc45e" />
-            <stop offset="1" stopColor="#4a8040" />
-          </radialGradient>
-          <linearGradient id="cityTile" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#d9d3c6" />
-            <stop offset="1" stopColor="#a8a092" />
-          </linearGradient>
-          <linearGradient id="specialSheen" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.35" />
-            <stop offset="1" stopColor="#000" stopOpacity="0.3" />
-          </linearGradient>
-          <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-            <circle cx="2" cy="2" r="0.7" fill="#5a2a14" />
-          </pattern>
+          <radialGradient id="planet" cx="38%" cy="32%" r="75%"><stop offset="0" stopColor="#d58a56" /><stop offset="0.65" stopColor="#a3512f" /><stop offset="1" stopColor="#4a1d14" /></radialGradient>
         </defs>
-
         <g className="stars" aria-hidden="true">
-          {STARS.map((st, i) => <circle key={i} cx={st.x} cy={st.y} r={st.s} fill="#fff" opacity={st.o} className={st.tw ? 'twinkle' : undefined} style={st.tw ? { animationDelay: `${(i % 7) * 0.6}s` } : undefined} />)}
+          {STARS.map((st, i) => <circle key={i} cx={st.x} cy={st.y} r={st.s} fill="#ffeeda" opacity={st.o} className={st.tw ? 'twinkle' : undefined} style={st.tw ? { animationDelay: `${(i % 7) * 0.6}s` } : undefined} />)}
         </g>
         <g aria-hidden="true">
-          <circle cx={CX} cy={CY} r={PLANET_R + 14} fill="url(#atmo)" />
-          <circle cx={CX} cy={CY} r={PLANET_R} fill="url(#planet)" />
-          <circle cx={CX} cy={CY} r={PLANET_R} fill="#3f7a5a" className="planet-green" />
-          {CRATERS.map((c, i) => (
-            <g key={i} opacity="0.5">
-              <circle cx={c.x} cy={c.y} r={c.r} fill="#5e2416" />
-              <path d={`M${c.x - c.r * 0.8},${c.y - c.r * 0.4} a${c.r},${c.r} 0 0 1 ${c.r * 1.4},-${c.r * 0.5}`} fill="none" stroke="#e08a5a" strokeWidth="1.2" />
-            </g>
-          ))}
-          <circle cx={CX} cy={CY} r={PLANET_R} fill="url(#grain)" opacity="0.18" />
+          {/* the globe is painted twice, barren and living, and one fades into the other as the planet warms, breathes and floods */}
+          <circle cx={CX} cy={CY} r={PLANET_R - 1} fill="url(#planet)" />
+          <SvgPic key={`${map}-barren`} path={`planets/${map}-barren`} x={CX - G} y={CY - G} width={G * 2} height={G * 2} />
+          <SvgPic key={`${map}-living`} path={`planets/${map}-living`} x={CX - G} y={CY - G} width={G * 2} height={G * 2} className="planet-living" />
           {pulse && <circle key={pulse.key} cx={CX} cy={CY} r={PLANET_R} className={`planet-pulse pulse-${pulse.kind}`} />}
         </g>
 
@@ -307,7 +201,6 @@ export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: P
           const [cx, cy] = hexCentre(sp);
           const can = opt.has(sp.id);
           const claimed = sp.claimedBy !== undefined ? s.players[sp.claimedBy] : null;
-          const shade = (hashStr(sp.id) % 100) / 100;
           return (
             <g
               key={sp.id}
@@ -318,18 +211,12 @@ export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: P
               role={can ? 'button' : undefined}
               aria-label={can ? `Place on space ${sp.id}${sp.name ? ` (${sp.name})` : ''}${sp.cost ? `, costs ${sp.cost} M€` : ''}` : undefined}
             >
-              <polygon
-                points={hexPath(cx, cy, R - 1)}
-                className={sp.type === 'ocean' ? 'hex-ocean-area' : 'hex-land'}
-                fill={sp.type === 'ocean' ? 'url(#basin)' : 'url(#dust)'}
-              />
-              {sp.type !== 'ocean' && <polygon points={hexPath(cx, cy, R - 1)} fill={shade > 0.5 ? '#fff' : '#5a2a14'} opacity={Math.abs(shade - 0.5) * 0.16} pointerEvents="none" />}
-              {sp.type === 'ocean' && !sp.tile && <path d={`M${cx - 12},${cy - 5} q 6,-3 12,0 t 12,0`} fill="none" stroke="#9fc6ea" strokeWidth="1" opacity="0.45" pointerEvents="none" />}
+              <polygon points={hexPath(cx, cy, R - 0.8)} className={sp.type === 'ocean' ? 'hex-ocean-area' : 'hex-land'} />
               {sp.tile ? <TileArt s={s} sp={sp} cx={cx} cy={cy} fresh={fr.has(sp.id)} /> : (
                 <>
                   <Bonus kinds={sp.bonus} cx={cx} cy={cy} />
-                  {sp.name && <text x={cx} y={cy - 9} textAnchor="middle" className={`hex-name ${sp.type === 'ocean' ? 'on-basin' : ''}`}>{sp.name.replace(' Mons', '').replace('Tharsis ', '')}</text>}
-                  {sp.volcanic && <Volcano cx={cx} cy={sp.name ? cy - 19 : cy - 12} />}
+                  {sp.name && <text x={cx} y={cy - 7} textAnchor="middle" className="hex-name">{sp.name.replace(' Mons', '').replace('Tharsis ', '')}</text>}
+                  {sp.volcanic && <Volcano cx={cx} cy={sp.name ? cy - 19.5 : cy - 11} />}
                 </>
               )}
               {claimed && !sp.tile && <circle cx={cx} cy={cy - 13} r={5} fill={claimed.color} stroke="#1d2840" strokeWidth={1.5}><title>Claimed by {claimed.name}</title></circle>}
@@ -351,8 +238,8 @@ export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: P
           return (
             <button key={sp.id} type="button" className={`offworld-space ${can ? 'pickable' : ''} ${owner && fr.has(sp.id) ? 'tile-new-chip' : ''}`} disabled={!can} onClick={() => can && onPick?.(sp.id)}
               style={owner ? { borderColor: owner.color } : undefined}>
-              <span className="dot" style={{ background: owner?.color ?? 'transparent' }} />
-              {sp.name}{owner ? `: ${owner.name}'s city` : ''}
+              <Pic path={`moons/${/ganymede/i.test(sp.name ?? '') ? 'ganymede' : /phobos|luna/i.test(sp.name ?? '') ? 'luna' : 'venus'}`} size={30} className="offworld-moon" />
+              <span>{sp.name}{owner ? <b style={{ color: owner.color }}> {owner.name}</b> : ''}</span>
             </button>
           );
         })}

@@ -1,6 +1,6 @@
-// Renders card symbol rows (see cardFx.ts) with Terraforming-Mars-style iconography:
-// a brown production box, M€ coins with the amount inside, red frames for "any player",
-// a red arrow for actions and a colon for ongoing effects.
+// Renders card symbol rows (see cardFx.ts) in Regolith's own symbol language: a dark capsule with a
+// turning loop for production, hexagonal M€ coins with the amount inside, a dashed crimson target
+// for "any player", a copper arrow for actions and a colon for ongoing effects.
 import type { CardRes, Res, TileKind } from '../engine/types';
 import type { Amt, Line, Row, Sym } from './cardFx';
 import { cardRows } from './cardFx';
@@ -161,8 +161,9 @@ export function Coin({ n, size = 20 }: { n: Amt | string; size?: number }) {
   const fs = t.length > 2 ? 6.2 : 7.6;
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} className="fx-glyph" aria-hidden="true">
-      <rect x="1" y="1" width="14" height="14" rx="3.4" fill="#e3b341" stroke="#7a5a10" strokeWidth="1" />
-      <text x="8" y={8 + fs * 0.36} textAnchor="middle" fontSize={fs} fontWeight="800" fill="#3a2a06" fontFamily="system-ui, sans-serif">{t}</text>
+      <path d="M8 0.6 14.8 4.4v7.2L8 15.4 1.2 11.6V4.4Z" fill="#edb951" stroke="#6b420c" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M8 1.6 13.9 4.9V8H2.1V4.9Z" fill="#fff" opacity="0.28" />
+      <text x="8" y={8 + fs * 0.36} textAnchor="middle" fontSize={fs} fontWeight="800" fill="#3b1d0e" fontFamily="system-ui, sans-serif">{t}</text>
     </svg>
   );
 }
@@ -182,7 +183,7 @@ function SymView({ x, size }: { x: Sym; size: number }) {
       return x.any ? <span className="fx-any" title="Any player">{inner}</span> : inner;
     }
     case 'prod':
-      return <span className="fx-prod" title="Production">{x.parts.map((p, i) => <SymView key={i} x={p} size={size} />)}</span>;
+      return <span className="fx-prod" title="Production"><svg className="fx-loop" viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M10.4 6A4.4 4.4 0 1 1 8.9 2.7M9.4 0.6v2.6H6.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>{x.parts.map((p, i) => <SymView key={i} x={p} size={size} />)}</span>;
     case 'tr': return <Amount n={x.n} title={plural(x.n, 'TR')}><TrIcon size={size} /></Amount>;
     case 'temp': return <Amount n={x.n} title={`Temperature ${plural(x.n, 'step')}`}><TempGlyph size={size} /></Amount>;
     case 'oxy': return <Amount n={x.n} title={`Oxygen ${plural(x.n, 'step')}`}><OxyGlyph size={size} /></Amount>;

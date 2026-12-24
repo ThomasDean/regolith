@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { GameState } from '../engine/types';
 import { CARDS } from '../engine/cards';
 import { cardVP } from '../engine/queries';
+import { artId, artUrl } from './Art';
 import { Card } from './Card';
 import { Dialog } from './Dialog';
 import { TagIcon } from './Icons';
@@ -38,7 +39,8 @@ export function CardStrip({ s, pid, id, onOpen }: { s: GameState; pid: number; i
   const free = c.type === 'corp' || c.type === 'prelude';
   const label = `${c.name}${c.resource ? `, ${res} ${resLabel(c.resource, res)}` : ''}${vp !== null ? `, ${vp} VP` : ''}${used ? ', action used this generation' : ''}`;
   return (
-    <button type="button" className={`strip strip-${c.type}`} onClick={onOpen ? () => onOpen(id) : undefined} aria-label={label} title={c.text}>
+    <button type="button" className={`strip strip-${c.type}`} onClick={onOpen ? () => onOpen(id) : undefined} aria-label={label} title={c.text}
+      style={{ ['--art' as string]: `url("${artUrl(`cards/${artId(c)}`)}")` }}>
       {!free ? <span className="strip-cost">{c.cost}</span> : <span className="strip-cost none" aria-hidden="true" />}
       <span className="strip-name">{c.name}{used && <span className="strip-used" title="Action used this generation">used</span>}</span>
       {c.resource && (

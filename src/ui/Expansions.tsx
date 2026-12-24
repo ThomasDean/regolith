@@ -6,6 +6,7 @@ import { NEUTRAL, PARTIES } from '../engine/types';
 import { COLONIES, colonyDef, fleetsFree, tradeCost, canTrade, tradeTrack } from '../engine/colonies';
 import { PARTY_DEFS, T, delegateCost, eventDef, influence } from '../engine/turmoil';
 import { RES_LABEL } from './format';
+import { Pic } from './Art';
 
 const who = (s: GameState, d: number, viewer: number | null) => (d === NEUTRAL ? 'Neutral' : d === viewer ? 'You' : s.players[d].name);
 const colorOf = (s: GameState, d: number) => (d === NEUTRAL ? '#c9c2b2' : s.players[d].color);
@@ -26,6 +27,7 @@ export function ColoniesPanel({ s, viewer, canAct, act }: { s: GameState; viewer
           const at = me ? tradeTrack(s, me.id, c) : c.track;
           return (
             <li key={c.id} className={`colony ${c.active ? '' : 'inactive'}`}>
+              <Pic path={`moons/${c.id}`} className="colony-world" />
               <div className="colony-top">
                 <b>{d.name}</b>
                 <span className="colony-slots" aria-label={`${c.colonies.length} of 3 colonies`}>

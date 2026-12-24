@@ -1,29 +1,15 @@
-// Original card illustrations, generated from each card's id, tags and name. Every card gets a
+// The drawn stand-in for a card's painting (see Art.tsx), used when a picture can't load. Original
+// illustrations, generated from each card's id, tags and name. Every card gets a
 // scene (an impact, a reactor, a kelp bed…) picked from its subject, and a seeded variation of
 // palette, horizon, layout and props, so no two cards look alike. Style: limited-palette
 // screen-print poster with a halftone wash. No publisher artwork is used or imitated.
 import { memo, useId } from 'react';
 import type { CardDef } from '../engine/cards';
+import { hashStr, rng, sceneFor, type SceneKind } from './scene';
 
 export const ART_W = 160;
 export const ART_H = 84;
 const HZ = 58; // default horizon line
-
-// ---------- seeded randomness ----------
-export function hashStr(t: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
-export function rng(seed: number) {
-  let a = seed || 1;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 interface G {
   r: () => number;
@@ -893,32 +879,6 @@ function corpEmblem(g: G): React.ReactNode {
       <text x="80" y="42" dy="0.36em" textAnchor="middle" fill={hue[1]} fontFamily="var(--display)" fontWeight="700" fontSize={mono.length > 2 ? 15 : 19}>{mono}</text>
     </>
   );
-}
-
-// ---------- scene choice ----------
-export type SceneKind = 'impact' | 'ice' | 'flora' | 'fauna' | 'microbe' | 'city' | 'power' | 'industry' | 'orbit' | 'jovian' | 'earth' | 'science' | 'atmosphere' | 'ops' | 'survey' | 'corp' | 'venus';
-
-export function sceneFor(c: CardDef): SceneKind {
-  if (c.type === 'corp') return 'corp';
-  const w = `${c.id} ${c.name}`.toLowerCase();
-  const t = new Set(c.tags);
-  if (/asteroid|comet|deimos|meteor/.test(w)) return 'impact';
-  if (/hack|sabotage|raider|bribe|indentured|virus|security|penal|banned|confidence|air-raid|conscription|taxation/.test(w)) return 'ops';
-  if ((t.has('venus') && !t.has('animal') && !t.has('microbe') && !t.has('plant')) || /floater|dirigible|balloon|aerial|aerosport|airliner|stratopolis|scrapping/.test(w)) return 'venus';
-  if (/aquifer|lake|flood|water|permafrost|reservoir|ice-cap|polar|great-dam|wave-power|convoy|europa/.test(w)) return 'ice';
-  if (t.has('animal') || /bird|fish|pets|livestock|predator|herbivore/.test(w)) return 'fauna';
-  if (t.has('microbe') && !t.has('plant')) return 'microbe';
-  if (t.has('plant') || /tree|grass|moss|lichen|bush|heather|mangrove|kelp|farm|greenhouse|preserve|park|valley/.test(w)) return 'flora';
-  if (t.has('jovian') || /titan|io-|ganymede|callisto|miranda|saturn|vesta|neptune/.test(w)) return 'jovian';
-  if (t.has('city') || /habitat|dome|resort|district|stronghold|camp|outpost/.test(w)) return 'city';
-  if (/ghg|lava|volcan|mohole|magnet|cloud|zeppelin|insulation|dust|gas|carbonate|nitrogen|hydrogen|heat-trap|local-heat|release/.test(w) && !t.has('power')) return 'atmosphere';
-  if (t.has('power') || /power|energy|solar|wind|nuclear|lightning|reactor/.test(w)) return 'power';
-  if (/mine|mining|steel|iron|ore|titanium|factory|works|processing|industr|mill|rover|rails|catapult|building-industries|mineral|strip|detonation|alloy|toll|fuel/.test(w)) return 'industry';
-  if (t.has('space')) return 'orbit';
-  if (t.has('earth')) return 'earth';
-  if (t.has('science')) return 'science';
-  if (t.has('building')) return 'industry';
-  return 'survey';
 }
 
 const SCENES: Record<SceneKind, Scene> = {
