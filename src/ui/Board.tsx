@@ -166,9 +166,14 @@ interface Props {
   fresh?: string[];
   /** a global parameter just moved: tint the planet briefly */
   pulse?: { kind: 'temp' | 'oxy' | 'ocean'; key: number } | null;
+  /** only the globe: no off-world spaces or tile owners beneath it */
+  bare?: boolean;
+  /** tapping any space reports it here instead of picking it; `sel` is the one tapped */
+  onTap?: (id: string) => void;
+  sel?: string | null;
 }
 
-export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: Props) {
+export const Board = memo(function Board({ s, options, onPick, fresh, pulse, bare, onTap, sel }: Props) {
   const opt = new Set(options ?? []);
   const fr = new Set(fresh ?? []);
   /** player whose tiles are highlighted (legend), or null */
@@ -201,12 +206,14 @@ export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: P
           const [cx, cy] = hexCentre(sp);
           const can = opt.has(sp.id);
           const claimed = sp.claimedBy !== undefined ? s.players[sp.claimedBy] : null;
+          const tap = onTap ?? (can ? onPick : undefined);
           return (
             <g
               key={sp.id}
-              className={`hex ${can ? 'pickable' : ''} ${focus !== null && !can ? (sp.tile && sp.tile.owner === focus ? 'owner-focus' : 'owner-dim') : ''}`}
-              onClick={can && onPick ? () => onPick(sp.id) : undefined}
-              onKeyDown={can && onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(sp.id); } } : undefined}
+              className={`hex ${can ? 'pickable' : ''} ${sel === sp.id ? 'chosen' : ''} ${focus !== null && !can ? (sp.tile && sp.tile.owner === focus ? 'owner-focus' : 'owner-dim') : ''}`}
+              data-space={sp.id}
+              onClick={tap ? () => tap(sp.id) : undefined}
+              onKeyDown={can && tap ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(sp.id); } } : undefined}
               tabIndex={can ? 0 : -1}
               role={can ? 'button' : undefined}
               aria-label={can ? `Place on space ${sp.id}${sp.name ? ` (${sp.name})` : ''}${sp.cost ? `, costs ${sp.cost} M€` : ''}` : undefined}
@@ -227,16 +234,18 @@ export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: P
                 </g>
               )}
               {can && <polygon points={hexPath(cx, cy, R - 3)} className="hex-ring" />}
+              {sel === sp.id && <polygon points={hexPath(cx, cy, R - 1)} className="hex-chosen" />}
             </g>
           );
         })}
       </svg>
+      {!bare && <>
       <div className="offworld">
         {off.map((sp) => {
           const can = opt.has(sp.id);
           const owner = sp.tile ? s.players[sp.tile.owner!] : null;
           return (
-            <button key={sp.id} type="button" className={`offworld-space ${can ? 'pickable' : ''} ${owner && fr.has(sp.id) ? 'tile-new-chip' : ''}`} disabled={!can} onClick={() => can && onPick?.(sp.id)}
+            <button key={sp.id} type="button" className={`offworld-space ${owner ? 'held' : ''} ${can ? 'pickable' : ''} ${sel === sp.id ? 'chosen' : ''} ${owner && fr.has(sp.id) ? 'tile-new-chip' : ''}`} disabled={!can && !onTap} onClick={() => (onTap ? onTap(sp.id) : can && onPick?.(sp.id))}
               style={owner ? { borderColor: owner.color } : undefined}>
               <Pic path={`moons/${/ganymede/i.test(sp.name ?? '') ? 'ganymede' : /phobos|luna/i.test(sp.name ?? '') ? 'luna' : 'venus'}`} size={30} className="offworld-moon" />
               <span>{sp.name}{owner ? <b style={{ color: owner.color }}> {owner.name}</b> : ''}</span>
@@ -245,6 +254,7 @@ export const Board = memo(function Board({ s, options, onPick, fresh, pulse }: P
         })}
       </div>
       <OwnerLegend s={s} focus={focus} setFocus={setFocus} />
+      </>}
     </div>
   );
 });

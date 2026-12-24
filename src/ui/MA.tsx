@@ -6,18 +6,18 @@ import { Medal } from './Art';
 import { Dialog } from './Dialog';
 import { FamilyBadge } from './Setup';
 
-type Pick = { kind: 'milestone' | 'award'; id: string };
+export type MAPick = { kind: 'milestone' | 'award'; id: string };
 
 /**
  * Milestones and awards as a compact row of names. Tapping one opens its card: what it
  * measures, who has claimed or funded it, and a table of where every player stands.
  */
 export function MAPanel({ s, viewer, canAct, act, detailed }: { s: GameState; viewer: number | null; canAct: boolean; act: (a: Action) => void; detailed?: boolean }) {
-  const [pick, setPick] = useState<Pick | null>(null);
+  const [pick, setPick] = useState<MAPick | null>(null);
   const ms = gameMilestones(s);
   const aws = gameAwards(s);
-  const mine = (kind: Pick['kind'], id: string) => viewer !== null && canAct && (kind === 'milestone' ? canClaimMilestone(s, viewer, id) : canFundAward(s, viewer, id));
-  const chip = (kind: Pick['kind'], id: string, name: string, text: string) => {
+  const mine = (kind: MAPick['kind'], id: string) => viewer !== null && canAct && (kind === 'milestone' ? canClaimMilestone(s, viewer, id) : canFundAward(s, viewer, id));
+  const chip = (kind: MAPick['kind'], id: string, name: string, text: string) => {
     const owner = (kind === 'milestone' ? s.milestones : s.awards).find((x) => x.id === id);
     // only milestones glow when claimable: any award you can afford is fundable, so glowing them says little
     const ready = !owner && kind === 'milestone' && mine(kind, id);
@@ -45,7 +45,7 @@ export function MAPanel({ s, viewer, canAct, act, detailed }: { s: GameState; vi
   );
 }
 
-function MADialog({ s, pick, viewer, canAct, onClose, act }: { s: GameState; pick: Pick; viewer: number | null; canAct: boolean; onClose: () => void; act: (a: Action) => void }) {
+export function MADialog({ s, pick, viewer, canAct, onClose, act, hero }: { s: GameState; pick: MAPick; viewer: number | null; canAct: boolean; onClose: () => void; act: (a: Action) => void; hero?: React.ReactNode }) {
   const isM = pick.kind === 'milestone';
   const def = (isM ? gameMilestones(s) : gameAwards(s)).find((x) => x.id === pick.id)!;
   const owner = (isM ? s.milestones : s.awards).find((x) => x.id === pick.id);
@@ -74,7 +74,7 @@ function MADialog({ s, pick, viewer, canAct, onClose, act }: { s: GameState; pic
           </button>
         )}
       </>}>
-      <div className="ma-hero"><Medal kind={pick.kind} family={def.family} owner={owner ? s.players[owner.pid].color : undefined} size={84} /></div>
+      <div className="ma-hero">{hero ?? <Medal kind={pick.kind} family={def.family} owner={owner ? s.players[owner.pid].color : undefined} size={84} />}</div>
       <p className="ma-kind"><FamilyBadge f={def.family} /> {isM ? 'Milestone' : 'Award'}: {def.text}{isM ? '' : '. Funded awards pay 5 VP to first place and 2 VP to second at the end.'}{isM ? '. Worth 5 VP.' : ''}</p>
       <p className={owner ? 'ma-status owned' : 'ma-status'} style={owner ? { ['--pc' as string]: s.players[owner.pid].color } : undefined}>
         {owner && <span className="swatch" aria-hidden="true" />}{status}

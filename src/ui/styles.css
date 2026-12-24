@@ -119,6 +119,8 @@ select, input:not([type]), input[type='text'] {
 .hex-name.on-basin { fill: #cfe0f4; }
 .tile-label { font: 700 7px var(--display); fill: #1d2840; pointer-events: none; }
 .hex.pickable { cursor: pointer; }
+/* tall tiles lean over the row behind them; only the hex itself takes the tap */
+.tile image { pointer-events: none; }
 .hex-ring { fill: rgba(242, 212, 138, 0.2); stroke: var(--focus); stroke-width: 2.5; pointer-events: none; }
 .hex.pickable:hover .hex-ring, .hex.pickable:focus-visible .hex-ring { fill: rgba(242, 212, 138, 0.5); }
 .hex:focus-visible { outline: none; }

@@ -1,23 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Action, GameState, Level, Payment, Premove, Prompt, StdProject } from '../engine/types';
+import type { Action, GameState, Level, Payment, Premove, Prompt } from '../engine/types';
 import { maxTemp } from '../engine/board';
 import { Analytics } from './Analytics';
-import { applyAction, heatAvailable } from '../engine/game';
+import { applyAction } from '../engine/game';
 import { CARDS } from '../engine/cards';
 import { inPlay } from '../engine/helpers';
 import { cpuAction } from '../engine/ai/cpu';
 import { premovesOf, runPremoves, setPremoves } from '../engine/premoves';
 import { ensureCustom } from '../engine/custom';
 import {
-  activeCards, autoPay, availableSpaces, canPlayCard, canSP,
-  cardActionAvailable, cardCost, checkPayment, greeneryCost, maxSpend, opsFeasible, payLimitsForCard,
-  requirementsMet, score, spCost, SP_NAME, steelValue, titaniumValue, type PayLimits, buyCost, spList, redsTax, payStock,
+  activeCards, autoPay, buyCost, canPlayCard, canSP, cardActionAvailable, cardCost, checkPayment, greeneryCost, maxSpend, payLimitsForCard, score, spCost, spList, SP_NAME,
 } from '../engine/queries';
 import { ColoniesPanel, TurmoilPanel } from './Expansions';
 import { Board } from './Board';
 import { Card } from './Card';
 import { CardGlyph, Coin, FxLine, TempGlyph, TileGlyph } from './Symbols';
-import { cardRows, SP_LINES } from './cardFx';
+import { SP_LINES } from './cardFx';
 import { CardPicture, Crest, Pic, Token } from './Art';
 import { Brand } from './Brand';
 import { Dialog } from './Dialog';
@@ -28,9 +26,16 @@ import { Sheet } from './Sheet';
 import { loadTableauView, Tableau, type TableauView } from './Tableau';
 import { MAPanel } from './MA';
 import { StartPicker } from './StartPicker';
-import { LogPanel } from './LogPanel';
+import { LogPanel, useLog } from './LogPanel';
 import { buildReplay, loadSeen, replayStart, saveSeen, type Replay } from './replay';
 import { fmtTemp, RES_LABEL, resLabel } from './format';
+import {
+  actionLine, canConvertHeat, canConvertPlants, cardActionMove, cardQueued, deciderOf, passQueued, projectMove, queuePlace, SP_ART, SP_EFFECT, statusOf,
+  toggleCardQueued, togglePassQueued, whyNot, type Queue,
+} from './turn';
+import { PayControl } from './PayControl';
+import { PhoneHead, PhoneTable } from './phone/PhoneTable';
+import { usePhone } from './phone/usePhone';
 import { cloudEnabled, currentCloudId, putSave, useSession } from '../cloud';
 import { BannerView, CardShowcase, Confetti, diffEvents, FxContext, loadFxSetting, saveFxSetting, Toasts, type Banner, type Showcase, type Toast } from './Fx';
 import type { SeatRow } from '../online/protocol';
@@ -63,9 +68,7 @@ export interface OnlineLink {
 }
 
 interface Entry { s: GameState; actor: number | null }
-interface Draft { base: GameState; version?: number; steps: { a: Action; s: GameState }[]; committing?: boolean }
-
-const deciderOf = (s: GameState) => (s.prompt ? s.prompt.pid : s.active);
+interface Draft { base: GameState; version?: number; steps: { a: Action; s: GameState; /** made by the same tap as the step before */ linked?: boolean }[]; committing?: boolean }
 
 export function Game({ initial, onExit, online, saveId }: { initial: GameState; onExit: () => void; online?: OnlineLink; saveId?: string }) {
   const [hist, setHist] = useState<Entry[]>([{ s: online?.view ?? initial, actor: null }]);
@@ -125,10 +128,10 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
   // ---- drafting your turn ----
   const draftable = (cur: GameState) => viewer !== null && !replay && (cur.phase === 'action' || cur.phase === 'finalGreenery')
     && deciderOf(cur) === viewer && cur.active === viewer && !cur.players[viewer].cpu;
-  const pushDraft = (a: Action, next: GameState) => {
+  const pushDraft = (a: Action, next: GameState, linked = false) => {
     lastOp.current = 'act';
     setError(null);
-    setDraft((d) => ({ base: d?.base ?? live, version: d ? d.version : online?.version, steps: [...(d?.steps ?? []), { a, s: next }] }));
+    setDraft((d) => ({ base: d?.base ?? live, version: d ? d.version : online?.version, steps: [...(d?.steps ?? []), { a, s: next, linked }] }));
   };
   /** Sends the draft (plus one more action) to the game for good. */
   const commit = async (extra?: Action) => {
@@ -169,9 +172,24 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
     if (!next || next.reveal !== s.reveal) { setRisky(a); return; }
     pushDraft(a, next);
   };
+  /** A move and the answer to the question it raises, as one tap (building on a chosen colony). */
+  const actThen = (a: Action, then: (next: GameState) => Action | null) => {
+    let next: GameState | null = null;
+    if (draftable(s)) try { next = applyAction(s, a); } catch { /* act() reports it */ }
+    if (!next || next.reveal !== s.reveal) { act(a); return; }
+    pushDraft(a, next);
+    const b = then(next);
+    if (!b) return;
+    let end: GameState | null = null;
+    try { end = applyAction(next, b); } catch { /* online the deck is hidden: the question stays open */ }
+    if (end && end.reveal === next.reveal) pushDraft(b, end, true);
+  };
   const undoStep = () => {
     lastOp.current = 'undo';
-    setDraft((d) => (d && d.steps.length > 1 ? { ...d, steps: d.steps.slice(0, -1) } : null));
+    setDraft((d) => {
+      const n = d ? d.steps.length - (d.steps[d.steps.length - 1]?.linked ? 2 : 1) : 0;
+      return d && n > 0 ? { ...d, steps: d.steps.slice(0, n) } : null;
+    });
   };
   // the game moved on without you (a seat change, a forfeit): drop a draft built on the old one
   const liveVersion = online?.version;
@@ -336,6 +354,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
   // forfeit: online, your own seat; at one device, any human still playing
   const [forfeiting, setForfeiting] = useState(false);
   const [help, setHelp] = useState(false);
+  const phone = usePhone();
   const hasExpansions = Object.values(s.options.expansions ?? {}).some(Boolean);
   const forfeitable = over ? [] : online
     ? (me && !me.forfeited && online.seats[me.id]?.kind === 'human' ? [{ id: me.id, name: me.name }] : [])
@@ -405,91 +424,130 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
   };
   const replayEntry = replay && replay.i > 0 ? s.log[replay.r.from + replay.i - 1] : null;
 
+  const canPlay = canAct && s.phase === 'action' && !s.prompt && !s.pendingAction;
+  const queue: Queue | undefined = me && !myTurn && !draft && !me.passed && !me.cpu && !replay ? { list: premovesOf(live, me.id), set: setQueue } : undefined;
+  const waitingNote = online && me && !over && !picking && !myTurn && !replay && (s.phase === 'setup' || s.phase === 'research')
+    ? `Your ${s.phase === 'setup' ? 'corporation' : 'research'} is in. It applies when your turn comes round.` : null;
+  const idle = online ? 'You are watching this game.' : 'Hands stay hidden until a player takes the device.';
+  const log = useLog(view, viewer);
+  const status = statusOf(s, viewer, online, turnReady);
+
+  // settings and game controls: in the top bar on a desktop, in the menu on a phone
+  const settings = (
+    <>
+      {session && cloud !== 'idle' && (
+        <span className={`cloud-status ${cloud}`} role="status">
+          {cloud === 'saving' ? 'Saving…' : cloud === 'saved' ? 'Saved to cloud' : 'Cloud save failed; saved on this device'}
+        </span>
+      )}
+      <label className="fx-toggle" title="Card showcases, tile animations and banners">
+        <input type="checkbox" checked={fxOn} onChange={toggleFx} /> Effects
+      </label>
+      <label className="speed">CPU speed
+        <select value={cpuSpeed} onChange={(e) => setCpuSpeed(Number(e.target.value))}>
+          <option value={900}>Slow</option>
+          <option value={450}>Normal</option>
+          <option value={120}>Fast</option>
+        </select>
+      </label>
+      {online && (
+        <>
+          <span className="room-code" title="Friends join with this code">Game <b>{online.code}</b></span>
+          {online.host && !over && <button type="button" className="btn ghost" onClick={() => setSeatsOpen(true)}>Seats</button>}
+        </>
+      )}
+    </>
+  );
+  const controls = (
+    <>
+      <button type="button" className="btn ghost" onClick={replay ? stopReplay : startReplay} disabled={!replay && (!s.log.length || !!draft)}
+        title="Watch the latest moves again on the board">{replay ? 'Stop replay' : 'Replay'}</button>
+      {hasExpansions && <button type="button" className="btn ghost" onClick={() => setHelp(true)} title="How to play this game's expansions">How to play</button>}
+      {forfeitable.length > 0 && <button type="button" className="btn ghost" onClick={() => setForfeiting(true)}>Forfeit</button>}
+    </>
+  );
+  const nextGame = <NextGameButton current={gameKey} turnDone={turnDone} />;
+  const head = {
+    gen: s.generation, status, unread: log.unread, openLog: () => log.setOpen(true), next: nextGame,
+    menu: <>{settings}{controls}<button type="button" className="btn ghost" onClick={onExit}>Leave the table</button></>,
+  };
+
   return (
     <FxContext.Provider value={fxOn}>
     <div className="game" data-fx={fxOn ? 'on' : 'off'}>
-      <header className="topbar">
-        <Brand />
-        <div className="gen">Generation <b>{s.generation}</b></div>
-        <TurnOrder s={view} viewer={viewer} />
-        <Status s={s} viewer={viewer} online={online} awaiting={turnReady} />
-        <div className="topbar-tools">
-          {session && cloud !== 'idle' && (
-            <span className={`cloud-status ${cloud}`} role="status">
-              {cloud === 'saving' ? 'Saving…' : cloud === 'saved' ? 'Saved to cloud' : 'Cloud save failed; saved on this device'}
-            </span>
-          )}
-          <label className="fx-toggle" title="Card showcases, tile animations and banners">
-            <input type="checkbox" checked={fxOn} onChange={toggleFx} /> Effects
-          </label>
-          <label className="speed">CPU speed
-            <select value={cpuSpeed} onChange={(e) => setCpuSpeed(Number(e.target.value))}>
-              <option value={900}>Slow</option>
-              <option value={450}>Normal</option>
-              <option value={120}>Fast</option>
-            </select>
-          </label>
-          {online && (
-            <>
-              <span className="room-code" title="Friends join with this code">Game <b>{online.code}</b></span>
-              {online.host && !over && <button type="button" className="btn ghost" onClick={() => setSeatsOpen(true)}>Seats</button>}
-            </>
-          )}
-          <button type="button" className="btn ghost" onClick={undoStep} disabled={!drafting} title="Undo your last step this turn (not after cards are drawn)">Undo</button>
-          <button type="button" className="btn ghost" onClick={replay ? stopReplay : startReplay} disabled={!replay && (!s.log.length || !!draft)}
-            title="Watch the latest moves again on the board">{replay ? 'Stop replay' : 'Replay'}</button>
-          {hasExpansions && <button type="button" className="btn ghost" onClick={() => setHelp(true)} title="How to play this game's expansions">How to play</button>}
-          {forfeitable.length > 0 && <button type="button" className="btn ghost" onClick={() => setForfeiting(true)}>Forfeit</button>}
-          <NextGameButton current={gameKey} turnDone={turnDone} />
-          <button type="button" className="btn ghost" onClick={onExit}>Menu</button>
-        </div>
-      </header>
-
-      {me && <MeBar s={view} pid={me.id} />}
-
-      {error && <div className="error" role="alert">{error}<button type="button" className="icon-btn" onClick={() => setError(null)} aria-label="Dismiss">×</button></div>}
-
-      {choosingStart ? <StartPicker s={s} pid={online ? viewer! : decider} act={act} onHelp={hasExpansions ? () => setHelp(true) : undefined} /> : (
-      <main className="table">
-        <div className="map-col">
-          <Gauges s={view} />
-          <div className="map-area">
-            {spacePrompt && <div className="place-banner" role="status">{spacePrompt.title}: choose a highlighted space.</div>}
-            <Board s={view} options={spacePrompt?.options} onPick={(id) => act({ t: 'answer', space: id })} fresh={fresh} pulse={fxOn ? pulse : null} />
+      {phone ? (choosingStart ? (
+        <>
+          <PhoneHead {...head} />
+          {error && <div className="error" role="alert">{error}<button type="button" className="icon-btn" onClick={() => setError(null)} aria-label="Dismiss">×</button></div>}
+          <StartPicker s={s} pid={online ? viewer! : decider} act={act} onHelp={hasExpansions ? () => setHelp(true) : undefined} />
+        </>
+      ) : (
+        <PhoneTable s={s} view={view} viewer={viewer} canPlay={canPlay} canAct={canAct} act={act} actThen={actThen} spacePrompt={spacePrompt} queue={queue}
+          draft={drafting ? { steps: draft!.steps.length, ready: turnReady, undo: undoStep, confirm: () => commit() } : null}
+          idle={idle} note={waitingNote} error={error} clearError={() => setError(null)}
+          catchUp={catchUp > 0 && !replay ? { n: catchUp, replay: startReplay, dismiss: () => setMissed(null) } : null}
+          fresh={fresh} pulse={fxOn ? pulse : null} sell={() => setPanel('sell')} replaying={!!replay} head={head} />
+      )) : (
+        <>
+        <header className="topbar">
+          <Brand />
+          <div className="gen">Generation <b>{s.generation}</b></div>
+          <TurnOrder s={view} viewer={viewer} />
+          <div className="status" role="status" aria-live="polite" style={{ ['--pc' as string]: status.color }}><span className="swatch" />{status.text}</div>
+          <div className="topbar-tools">
+            {settings}
+            <button type="button" className="btn ghost" onClick={undoStep} disabled={!drafting} title="Undo your last step this turn (not after cards are drawn)">Undo</button>
+            {controls}
+            {nextGame}
+            <button type="button" className="btn ghost" onClick={onExit}>Menu</button>
           </div>
-          <MAPanel s={view} viewer={viewer} canAct={canAct && s.phase === 'action' && !s.prompt && !s.pendingAction} act={act} />
-        </div>
+        </header>
 
-        <aside className="side">
-          <Players s={view} viewer={viewer} onView={setViewCards} queued={online?.queued} />
-          <ColoniesPanel s={view} viewer={viewer} canAct={canAct && s.phase === 'action' && !s.prompt && !s.pendingAction} act={act} />
-          <TurmoilPanel s={view} viewer={viewer} canAct={canAct && s.phase === 'action' && !s.prompt && !s.pendingAction} act={act} />
-        </aside>
+        {me && <MeBar s={view} pid={me.id} />}
 
-        <section className="desk">
-          {me && !over && s.phase === 'action' && (
-            <ActionBar s={s} pid={me.id} myTurn={canAct && !s.prompt && !s.pendingAction} act={act} panel={panel} setPanel={setPanel}
-              queue={!myTurn && !draft && !me.passed && !me.cpu && !replay ? { list: premovesOf(live, me.id), set: setQueue } : undefined} />
-          )}
-          {me && s.phase === 'finalGreenery' && canAct && !s.prompt && (
-            <div className="final-bar">
-              <p>Mars is terraformed. Turn your remaining plants into greeneries before scoring.</p>
-              <button type="button" className="btn" disabled={me.res.plants < greeneryCost(s, me.id) || !availableSpaces(s, me.id, 'greenery', 'greenery').length} onClick={() => act({ t: 'plants' })}>
-                Convert {greeneryCost(s, me.id)} plants to a greenery ({me.res.plants} plants)
-              </button>
-              <button type="button" className="btn ghost" onClick={() => act({ t: 'pass' })}>Finish</button>
+        {error && <div className="error" role="alert">{error}<button type="button" className="icon-btn" onClick={() => setError(null)} aria-label="Dismiss">×</button></div>}
+
+        {choosingStart ? <StartPicker s={s} pid={online ? viewer! : decider} act={act} onHelp={hasExpansions ? () => setHelp(true) : undefined} /> : (
+        <main className="table">
+          <div className="map-col">
+            <Gauges s={view} />
+            <div className="map-area">
+              {spacePrompt && <div className="place-banner" role="status">{spacePrompt.title}: choose a highlighted space.</div>}
+              <Board s={view} options={spacePrompt?.options} onPick={(id) => act({ t: 'answer', space: id })} fresh={fresh} pulse={fxOn ? pulse : null} />
             </div>
-          )}
-          {me && (
-            <Hand s={s} pid={me.id} onOpen={setOpenCard} canAct={canAct && s.phase === 'action' && !s.prompt && !s.pendingAction} />
-          )}
-          {me && <Tableau s={view} pid={me.id} view={tabView} setView={setTabView} title="Your cards in play" />}
-          {!me && !over && <p className="muted pad">{online ? 'You are watching this game.' : 'Hands stay hidden until a player takes the device.'}</p>}
-          {online && me && !over && !picking && !myTurn && !replay && (s.phase === 'setup' || s.phase === 'research') && (
-            <p className="muted pad waiting-note" role="status">Your {s.phase === 'setup' ? 'corporation' : 'research'} is in. It applies when your turn comes round.</p>
-          )}
-        </section>
-      </main>
+            <MAPanel s={view} viewer={viewer} canAct={canPlay} act={act} />
+          </div>
+
+          <aside className="side">
+            <Players s={view} viewer={viewer} onView={setViewCards} queued={online?.queued} />
+            <ColoniesPanel s={view} viewer={viewer} canAct={canPlay} act={act} />
+            <TurmoilPanel s={view} viewer={viewer} canAct={canPlay} act={act} />
+          </aside>
+
+          <section className="desk">
+            {me && !over && s.phase === 'action' && (
+              <ActionBar s={s} pid={me.id} myTurn={canPlay} act={act} panel={panel} setPanel={setPanel}
+                queue={queue} />
+            )}
+            {me && s.phase === 'finalGreenery' && canAct && !s.prompt && (
+              <div className="final-bar">
+                <p>Mars is terraformed. Turn your remaining plants into greeneries before scoring.</p>
+                <button type="button" className="btn" disabled={!canConvertPlants(s, me.id)} onClick={() => act({ t: 'plants' })}>
+                  Convert {greeneryCost(s, me.id)} plants to a greenery ({me.res.plants} plants)
+                </button>
+                <button type="button" className="btn ghost" onClick={() => act({ t: 'pass' })}>Finish</button>
+              </div>
+            )}
+            {me && (
+              <Hand s={s} pid={me.id} onOpen={setOpenCard} canAct={canPlay} />
+            )}
+            {me && <Tableau s={view} pid={me.id} view={tabView} setView={setTabView} title="Your cards in play" />}
+            {!me && !over && <p className="muted pad">{idle}</p>}
+            {waitingNote && <p className="muted pad waiting-note" role="status">{waitingNote}</p>}
+          </section>
+        </main>
+        )}
+        </>
       )}
 
       {needsHandoff && humans.length > 1 && (
@@ -501,8 +559,8 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
       {picking && !sending && s.phase === 'research' && !s.prompt && <ResearchDialog s={s} pid={online ? viewer! : decider} act={act} onHelp={hasExpansions ? () => setHelp(true) : undefined} />}
       {canAct && s.phase === 'prelude' && !s.prompt && !s.pendingAction && <PreludeDialog s={s} pid={decider} act={act} />}
       {seatsOpen && online && <SeatsDialog s={s} online={online} onClose={() => setSeatsOpen(false)} />}
-      {pr && pr.kind !== 'space' && <PromptDialog s={s} pr={pr} act={act} />}
-      {openCard && me && <CardDialog s={s} pid={me.id} id={openCard} canAct={canAct && s.phase === 'action' && !s.prompt && !s.pendingAction} onClose={() => setOpenCard(null)} act={(a) => { setOpenCard(null); act(a); }} />}
+      {pr && pr.kind !== 'space' && <PromptDialog s={s} pr={pr} act={act} docked={phone} />}
+      {openCard && me && <CardDialog s={s} pid={me.id} id={openCard} canAct={canPlay} onClose={() => setOpenCard(null)} act={(a) => { setOpenCard(null); act(a); }} />}
       {viewCards !== null && <TableauDialog s={view} pid={viewCards} viewer={viewer} onClose={() => setViewCards(null)} />}
       {panel === 'sell' && me && <SellDialog s={s} pid={me.id} onClose={() => setPanel(null)} act={(a) => { setPanel(null); act(a); }} />}
       {forfeiting && (
@@ -515,7 +573,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
       {show && <CardShowcase key={show.key} show={show} s={view} onDone={endShow} fast={cpuSpeed <= 120} />}
       {banner && <BannerView key={banner.key} b={banner} onDone={endBanner} />}
       <Toasts items={toasts} s={view} />
-      {drafting && (
+      {drafting && !phone && (
         <div className={`turn-bar ${turnReady ? 'ready' : ''}`} role="status" aria-live="polite">
           <span className="turn-text">
             {turnReady
@@ -550,7 +608,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
           </span>
         </div>
       )}
-      <LogPanel s={view} viewer={viewer} onReplay={replay ? undefined : startReplay} catchUp={replay ? 0 : catchUp} onDismissCatchUp={() => setMissed(null)} />
+      <LogPanel s={view} viewer={viewer} log={log} dock={!phone} onReplay={replay ? undefined : startReplay} catchUp={replay ? 0 : catchUp} onDismissCatchUp={() => setMissed(null)} />
     </div>
     </FxContext.Provider>
   );
@@ -578,43 +636,7 @@ function TurnOrder({ s, viewer }: { s: GameState; viewer: number | null }) {
   );
 }
 
-// ---------------- status line ----------------
-function Status({ s, viewer, online, awaiting }: { s: GameState; viewer: number | null; online?: OnlineLink; awaiting?: boolean }) {
-  if (awaiting && viewer !== null) {
-    return <div className="status" role="status" aria-live="polite" style={{ ['--pc' as string]: s.players[viewer].color }}><span className="swatch" />Confirm your turn</div>;
-  }
-  const d = s.players[deciderOf(s)];
-  let text: string;
-  const names = (ids: number[]) => ids.map((i) => (i === viewer ? 'you' : s.players[i].name)).join(', ');
-  if (online && (s.phase === 'setup' || s.phase === 'research') && !s.prompt && online.waiting.length) {
-    const ids = online.waiting;
-    const what = s.phase === 'setup' ? 'founding corporations' : 'buying research';
-    text = ids.length === 1 && ids[0] === viewer ? `Your move: ${what}` : `Waiting on ${names(ids)}: ${what}`;
-    return <div className="status" role="status" aria-live="polite" style={{ ['--pc' as string]: s.players[ids[0]].color }}><span className="swatch" />{text}</div>;
-  }
-  const isYou = d.id === viewer && !d.cpu;
-  if (s.phase === 'over') text = 'Game over';
-  else if (s.phase === 'setup') text = isYou ? 'Choose your corporation' : `${d.name} is choosing a corporation`;
-  else if (s.phase === 'research') text = isYou ? 'Buy your research cards' : `${d.name} is buying research cards`;
-  else if (s.phase === 'prelude') text = `${d.name} is playing preludes`;
-  else if (s.phase === 'finalGreenery') text = `${d.name} is placing final greeneries`;
-  else text = `${d.name}'s turn`;
-  if (d.cpu && s.phase !== 'over') text += '…';
-  else if (viewer === d.id && s.phase === 'action') text = 'Your turn';
-  else if (online && s.phase !== 'over' && !d.cpu) text = `Waiting on ${d.name}`;
-  return <div className="status" role="status" aria-live="polite" style={{ ['--pc' as string]: d.color }}><span className="swatch" />{text}</div>;
-}
-
 // ---------------- hand ----------------
-function whyNot(s: GameState, pid: number, id: string): string | null {
-  if (canPlayCard(s, pid, id)) return null;
-  if (!requirementsMet(s, pid, id)) return 'Requirement not met';
-  const c = CARDS[id];
-  if (c.canPlay && !c.canPlay(s, pid)) return 'Its effect can’t resolve right now';
-  if (c.play && !opsFeasible(s, pid, c.play(s, pid, id))) return 'Missing production or space for its effect';
-  return `Costs ${cardCost(s, pid, id)} M€, more than you can pay`;
-}
-
 function Hand({ s, pid, onOpen, canAct }: { s: GameState; pid: number; onOpen: (id: string) => void; canAct: boolean }) {
   const p = s.players[pid];
   const [sort, setSort] = useState<'playable' | 'cost'>('playable');
@@ -640,34 +662,6 @@ function Hand({ s, pid, onOpen, canAct }: { s: GameState; pid: number; onOpen: (
   );
 }
 
-// ---------------- payment ----------------
-function PayControl({ s, pid, cost, lim, pay, setPay }: { s: GameState; pid: number; cost: number; lim: PayLimits; pay: Payment; setPay: (p: Payment) => void }) {
-  const p = s.players[pid];
-  const rows: { key: 'steel' | 'titanium' | 'heat' | 'floaters' | 'microbes'; label: string; unit: number; have: number }[] = [];
-  if (lim.steel && p.res.steel) rows.push({ key: 'steel', label: 'Steel', unit: steelValue(s, pid), have: p.res.steel });
-  if (lim.titanium && p.res.titanium) rows.push({ key: 'titanium', label: 'Titanium', unit: titaniumValue(s, pid), have: p.res.titanium });
-  if (lim.heat && p.res.heat) rows.push({ key: 'heat', label: 'Heat', unit: 1, have: p.res.heat });
-  if (lim.floaters && payStock(s, pid, 'floaters')) rows.push({ key: 'floaters', label: 'Floaters on Dirigibles', unit: 3, have: payStock(s, pid, 'floaters') });
-  if (lim.microbes && payStock(s, pid, 'microbes')) rows.push({ key: 'microbes', label: 'Microbes on Psychrophiles', unit: 2, have: payStock(s, pid, 'microbes') });
-  const mc = checkPayment(s, pid, cost, pay, lim);
-  if (!rows.length) return null;
-  return (
-    <div className="pay">
-      {rows.map((r) => (
-        <div key={r.key} className="pay-row">
-          <span>{r.label} <small>({r.unit} M€ each, you have {r.have})</small></span>
-          <div className="stepper">
-            <button type="button" className="icon-btn" aria-label={`Less ${r.label}`} disabled={!(pay[r.key] ?? 0)} onClick={() => setPay({ ...pay, [r.key]: (pay[r.key] ?? 0) - 1 })}>−</button>
-            <output>{pay[r.key] ?? 0}</output>
-            <button type="button" className="icon-btn" aria-label={`More ${r.label}`} disabled={(pay[r.key] ?? 0) >= r.have} onClick={() => setPay({ ...pay, [r.key]: (pay[r.key] ?? 0) + 1 })}>+</button>
-          </div>
-        </div>
-      ))}
-      <p className={mc === null ? 'warn' : 'muted'}>{mc === null ? 'That payment doesn’t work: too little, or more than needed.' : `Plus ${mc} M€ (you have ${p.res.mc}).`}</p>
-    </div>
-  );
-}
-
 function CardDialog({ s, pid, id, canAct, onClose, act }: { s: GameState; pid: number; id: string; canAct: boolean; onClose: () => void; act: (a: Action) => void }) {
   const cost = cardCost(s, pid, id);
   const lim = payLimitsForCard(s, pid, id);
@@ -689,31 +683,11 @@ function CardDialog({ s, pid, id, canAct, onClose, act }: { s: GameState; pid: n
 }
 
 // ---------------- action bar ----------------
-const SP_EFFECT: Record<StdProject, string> = {
-  sell: 'Discard cards for 1 M€ each', power: '+1 energy production', asteroid: 'Raise temperature', aquifer: 'Place an ocean', greenery: 'Place a greenery', city: 'Place a city, +1 M€ production',
-  venus: 'Raise Venus 1 step', colony: 'Place a colony',
-};
-
-/** A picture for each standard project. */
-const SP_ART: Record<StdProject, string> = {
-  sell: 'cards/market-manipulation', power: 'cards/power-plant', asteroid: 'cards/asteroid', aquifer: 'cards/artificial-lake', greenery: 'cards/trees', city: 'cards/cupola-city',
-  venus: 'cards/dirigibles', colony: 'cards/ganymede-colony',
-};
-
-/** A card's action as a symbol line, if it has one. */
-const actionLine = (id: string) => cardRows(id).find((r) => r.kind === 'action');
-
-function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameState; pid: number; myTurn: boolean; act: (a: Action) => void; panel: string | null; setPanel: (p: null | 'projects' | 'sell' | 'confirmPass') => void; queue?: { list: Premove[]; set: (l: Premove[]) => void } }) {
+function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameState; pid: number; myTurn: boolean; act: (a: Action) => void; panel: string | null; setPanel: (p: null | 'projects' | 'sell' | 'confirmPass') => void; queue?: Queue }) {
   const p = s.players[pid];
   const actions = activeCards(s, pid).filter((c) => c.action);
-  const queued = (id: string) => !!queue?.list.some((m) => m.t === 'cardAction' && m.card === id);
-  const passQueued = !!queue?.list.some((m) => m.t === 'pass');
-  const toggleCard = (id: string) => queue && queue.set(queued(id)
-    ? queue.list.filter((m) => !(m.t === 'cardAction' && m.card === id))
-    : [...queue.list.filter((m) => m.t !== 'pass'), { t: 'cardAction', card: id }, ...(passQueued ? [{ t: 'pass' } as Premove] : [])]);
-  const togglePass = () => queue && queue.set(passQueued ? queue.list.filter((m) => m.t !== 'pass') : [...queue.list, { t: 'pass' }]);
-  const helion = p.corp === 'helion';
-  const payHelion = (cost: number): Payment | undefined => (helion ? autoPay(s, pid, cost, { steel: false, titanium: false, heat: true }) ?? undefined : undefined);
+  const queued = (id: string) => cardQueued(queue, id);
+  const passing = passQueued(queue);
   return (
     <section className="actionbar" aria-label="Actions">
       {queue && (
@@ -724,13 +698,13 @@ function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameSta
               const used = p.usedActions.includes(c.id);
               return (
                 <button key={c.id} type="button" className={`btn small ghost pm-chip ${queued(c.id) ? 'on' : ''}`} aria-pressed={queued(c.id)} disabled={used && !queued(c.id)}
-                  title={used ? 'Already used this generation' : c.action!.text} onClick={() => toggleCard(c.id)}>
-                  {queued(c.id) ? `${queue.list.findIndex((m) => m.t === 'cardAction' && m.card === c.id) + 1}. ` : '+ '}{c.name}
+                  title={used ? 'Already used this generation' : c.action!.text} onClick={() => toggleCardQueued(queue, c.id)}>
+                  {queued(c.id) ? `${queuePlace(queue, c.id)}. ` : '+ '}{c.name}
                 </button>
               );
             })}
-            <label className={`pm-pass ${passQueued ? 'on' : ''}`}>
-              <input type="checkbox" checked={passQueued} onChange={togglePass} /> Pass when my turn comes{passQueued && queue.list.length > 1 ? ' (after the actions)' : ''}
+            <label className={`pm-pass ${passing ? 'on' : ''}`}>
+              <input type="checkbox" checked={passing} onChange={() => togglePassQueued(queue)} /> Pass when my turn comes{passing && queue.list.length > 1 ? ' (after the actions)' : ''}
             </label>
           </div>
           {queue.list.length > 0 && <p className="muted small-print">Skipped if no longer possible. A step that needs a choice stops there for you. Cleared at the end of the generation.</p>}
@@ -738,11 +712,11 @@ function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameSta
       )}
       <div className="ab-group ab-convert">
         <h3>Convert</h3>
-        <button type="button" className="btn small sp-btn" disabled={!myTurn || p.res.plants < greeneryCost(s, pid) || !availableSpaces(s, pid, 'greenery', 'greenery').length} onClick={() => act({ t: 'plants' })}
+        <button type="button" className="btn small sp-btn" disabled={!myTurn || !canConvertPlants(s, pid)} onClick={() => act({ t: 'plants' })}
           aria-label={`${greeneryCost(s, pid)} plants to greenery`} title={`${greeneryCost(s, pid)} plants → greenery`}>
           <Token r="plants" size={34} /><b>{greeneryCost(s, pid)}</b><span className="fx-arrow" aria-hidden="true">➜</span><TileGlyph tile="greenery" size={26} />
         </button>
-        <button type="button" className="btn small sp-btn" disabled={!myTurn || heatAvailable(s, pid) < 8 || s.temperature >= maxTemp(s) || p.res.mc < redsTax(s, 1)} onClick={() => act({ t: 'heat' })}
+        <button type="button" className="btn small sp-btn" disabled={!myTurn || !canConvertHeat(s, pid)} onClick={() => act({ t: 'heat' })}
           aria-label={`8 heat to raise temperature to ${fmtTemp(Math.min(maxTemp(s), s.temperature + 2))}`} title={`8 heat → ${fmtTemp(Math.min(maxTemp(s), s.temperature + 2))}`}>
           <Token r="heat" size={34} /><b>8</b><span className="fx-arrow" aria-hidden="true">➜</span><TempGlyph size={26} /><span className="chip-sub">{fmtTemp(Math.min(maxTemp(s), s.temperature + 2))}</span>
         </button>
@@ -752,7 +726,7 @@ function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameSta
         <h3>Standard projects</h3>
         <div className="chips">
           {spList(s).map((id) => (
-            <button key={id} type="button" className="btn small sp-btn" disabled={!myTurn || !canSP(s, pid, id)} title={SP_EFFECT[id]} onClick={() => act({ t: 'sp', id, pay: payHelion(spCost(s, pid, id)) })}
+            <button key={id} type="button" className="btn small sp-btn" disabled={!myTurn || !canSP(s, pid, id)} title={SP_EFFECT[id]} onClick={() => act(projectMove(s, pid, id))}
               aria-label={`${SP_NAME[id]}, ${spCost(s, pid, id)} M€: ${SP_EFFECT[id]}`}>
               <Pic path={SP_ART[id]} className="sp-scene" />
               <span className="sp-name">{SP_NAME[id]}</span>
@@ -776,10 +750,9 @@ function ActionBar({ s, pid, myTurn, act, panel, setPanel, queue }: { s: GameSta
             {actions.map((c) => {
               const avail = cardActionAvailable(s, pid, c.id);
               const used = p.usedActions.includes(c.id);
-              const lim = { steel: !!c.action!.steel, titanium: !!c.action!.titanium, heat: false };
               return (
                 <button key={c.id} type="button" className="btn small act-btn" disabled={!myTurn || !avail} title={c.action!.text}
-                  onClick={() => act({ t: 'cardAction', card: c.id, pay: c.action!.mc ? autoPay(s, pid, c.action!.mc, lim) ?? undefined : undefined })}>
+                  onClick={() => act(cardActionMove(s, pid, c.id))}>
                   <span className="act-pic" aria-hidden="true"><CardPicture card={c} /></span>
                   <span className="act-body">{c.name}{used ? ' (used)' : ''}{c.resource && <span className="chip-res" title={`${p.cardRes[c.id] ?? 0} ${resLabel(c.resource, p.cardRes[c.id] ?? 0)} on this card`}>{p.cardRes[c.id] ?? 0} {resLabel(c.resource, p.cardRes[c.id] ?? 0)}</span>}<span className="chip-sub">{actionLine(c.id) ? <FxLine l={actionLine(c.id)!} /> : c.action!.text}</span></span>
                 </button>
@@ -855,13 +828,18 @@ function PreludeDialog({ s, pid, act }: { s: GameState; pid: number; act: (a: Ac
 }
 
 // ---------------- prompts ----------------
-function PromptDialog({ s, pr, act }: { s: GameState; pr: Prompt; act: (a: Action) => void }) {
+/** A question from the game: a dialog, or on a phone a docked sheet you can fold away to look at the table first. */
+function PromptBox({ title, docked, footer, children }: { title: string; docked: boolean; footer?: React.ReactNode; children: React.ReactNode }) {
+  return docked ? <Sheet title={title} actions={footer}>{children}</Sheet> : <Dialog title={title} footer={footer}>{children}</Dialog>;
+}
+
+function PromptDialog({ s, pr, act, docked }: { s: GameState; pr: Prompt; act: (a: Action) => void; docked: boolean }) {
   const [sel, setSel] = useState<string[]>([]);
   const [amount, setAmount] = useState(pr.kind === 'amount' ? pr.max : 0);
   switch (pr.kind) {
     case 'player':
       return (
-        <Dialog title={pr.title}>
+        <PromptBox title={pr.title} docked={docked}>
           <div className="choice-list">
             {pr.options.map((id) => {
               const q = s.players[id];
@@ -874,7 +852,7 @@ function PromptDialog({ s, pr, act }: { s: GameState; pr: Prompt; act: (a: Actio
             })}
             {pr.optional && <button type="button" className="btn ghost" onClick={() => act({ t: 'answer', player: null })}>Skip</button>}
           </div>
-        </Dialog>
+        </PromptBox>
       );
     case 'card':
       return (
@@ -891,11 +869,11 @@ function PromptDialog({ s, pr, act }: { s: GameState; pr: Prompt; act: (a: Actio
       );
     case 'choice':
       return (
-        <Dialog title={pr.title}>
+        <PromptBox title={pr.title} docked={docked}>
           <div className="choice-list">
             {pr.options.map((o, i) => <button key={i} type="button" className="btn choice" disabled={!o.ok} onClick={() => act({ t: 'answer', option: i })}>{o.label}</button>)}
           </div>
-        </Dialog>
+        </PromptBox>
       );
     case 'cards': {
       const toggle = (id: string) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : x.length >= pr.max ? [...x.slice(1), id] : [...x, id]));
@@ -904,7 +882,7 @@ function PromptDialog({ s, pr, act }: { s: GameState; pr: Prompt; act: (a: Actio
         <Sheet title={pr.title}
           summary={<span className="muted">{pr.min === pr.max ? `Choose ${pr.max}` : `Choose ${pr.min ? `${pr.min} to ` : 'up to '}${pr.max}`} · {sel.length} chosen{pr.costEach ? ` · ${sel.length * pr.costEach} M€ of your ${s.players[pr.pid].res.mc} M€` : ''}</span>}
           actions={<button type="button" className="btn" disabled={!ok} onClick={() => act({ t: 'answer', cards: sel })}>
-            {pr.costEach ? (sel.length ? `Buy for ${sel.length * pr.costEach} M€` : 'Discard it') : pr.item.op.k === 'discardDraw' ? (sel.length ? 'Discard and draw' : 'Keep my hand') : `Keep ${sel.length}`}
+            {pr.costEach ? (sel.length ? `Buy for ${sel.length * pr.costEach} M€` : 'Discard it') : pr.item.op.k === 'discardDraw' ? (sel.length ? 'Discard and draw' : 'Keep my hand') : pr.item.op.k === 'discard' ? 'Discard' : `Keep ${sel.length}`}
           </button>}>
           {pr.max === 0 && pr.costEach > 0 && <p className="warn">You can’t afford it, so it will be discarded.</p>}
           <div className="pick-grid">
@@ -915,10 +893,10 @@ function PromptDialog({ s, pr, act }: { s: GameState; pr: Prompt; act: (a: Actio
     }
     case 'amount':
       return (
-        <Dialog title={pr.title} footer={<button type="button" className="btn" onClick={() => act({ t: 'answer', amount })}>Confirm {amount}</button>}>
+        <PromptBox title={pr.title} docked={docked} footer={<button type="button" className="btn" onClick={() => act({ t: 'answer', amount })}>Confirm {amount}</button>}>
           <input type="range" min={0} max={pr.max} value={amount} onChange={(e) => setAmount(Number(e.target.value))} aria-label="Amount" className="range" />
           <output className="big-num">{amount}</output>
-        </Dialog>
+        </PromptBox>
       );
     default:
       return null;

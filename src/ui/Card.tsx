@@ -22,6 +22,8 @@ interface Props {
   index?: number;
   /** skip pointer tilt (static displays, showcase) */
   still?: boolean;
+  /** already in play: show the printed cost, and don't re-check its requirement */
+  played?: boolean;
 }
 
 const TYPE_LABEL = { automated: 'Automated', active: 'Active', event: 'Event', corp: 'Corporation', prelude: 'Prelude' } as const;
@@ -29,13 +31,13 @@ const SET_LABEL: Partial<Record<string, string>> = { prelude: 'Prelude', venus: 
 
 const finePointer = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
 
-export function Card({ id, s, pid, resources, compact, selected, dim, onClick, footer, index, still }: Props) {
+export function Card({ id, s, pid, resources, compact, selected, dim, onClick, footer, index, still, played }: Props) {
   const c = CARDS[id];
   const ref = useRef<HTMLElement>(null);
   const free = c.type === 'corp' || c.type === 'prelude';
-  const cost = s && pid !== undefined && !free ? cardCost(s, pid, id) : c.cost;
+  const cost = s && pid !== undefined && !free && !played ? cardCost(s, pid, id) : c.cost;
   const req = reqText(c.req);
-  const reqOk = s && pid !== undefined ? requirementsMet(s, pid, id) : true;
+  const reqOk = s && pid !== undefined && !played ? requirementsMet(s, pid, id) : true;
   const vp = c.vp === undefined ? null : typeof c.vp === 'number' ? String(c.vp) : s && pid !== undefined && s.players[pid].played.includes(id) ? `${cardVP(s, pid, id)}*` : '*';
   const Tag = onClick ? 'button' : 'div';
   const tilt = !!onClick && !still && finePointer;
