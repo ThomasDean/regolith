@@ -1,6 +1,7 @@
 // Development only (open the dev server with #online-sim): runs the real online referee in
 // the browser with an in-memory store, so the online screens can be tried without Supabase.
-// Two human seats share this tab; switch between them with the bar at the top.
+// Two human seats share this tab; switch between them with the bar at the top. Add ?lag=180 before
+// the # to make every call to the referee take as long as a real one (some bugs only show then).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, GameState, Level, Premove } from '../engine/types';
 import { handle, type Loaded, type SavePatch, type Store } from '../online/referee';
@@ -8,6 +9,8 @@ import type { PlayReply, PlayRequest, RoomRow } from '../online/protocol';
 import { Game, type OnlineLink } from './Game';
 import { PLAYER_COLORS } from './format';
 
+const LAG = Number(new URLSearchParams(location.search).get('lag') ?? 0);
+const lag = () => (LAG ? new Promise((done) => setTimeout(done, LAG)) : null);
 const ROOM = '00000000-0000-4000-8000-00000000517e';
 
 class MemStore implements Store {
@@ -44,7 +47,9 @@ function Seat({ store, uid, visible }: { store: MemStore; uid: string; visible: 
   const [err, setErr] = useState<string | null>(null);
   const latest = useRef(-1);
   const call = useCallback(async (req: PlayRequest) => {
+    await lag();
     const r = await handle(req, uid, store);
+    await lag();
     if (r.room.version >= latest.current) { latest.current = r.room.version; setReply(r); }
   }, [store, uid]);
   useEffect(() => {

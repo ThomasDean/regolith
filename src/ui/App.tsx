@@ -15,6 +15,7 @@ import { hostRoom, OnlinePanel, OnlineRoom } from './Online';
 import { onlineEnabled } from '../online/client';
 import { roomFromUrl } from '../pwa';
 import { navigate, useLocation } from '../shell/route';
+import { NAME_MAX, namesProblem, rememberName, useSeats } from '../shell/playerName';
 import { migrateLegacySave, regolithSaves } from './saves';
 import { useLocalSaves } from '../shell/useLocalSaves';
 import { PLAYER_COLORS, PLAYER_COLOR_NAMES } from './format';
@@ -29,7 +30,7 @@ const saveEx = (ex: Expansions) => { try { localStorage.setItem(EX_KEY, JSON.str
 type Seat = { name: string; kind: 'human' | Level; color: string };
 
 const DEFAULT_SEATS: Seat[] = [
-  { name: 'You', kind: 'human', color: PLAYER_COLORS[0] },
+  { name: '', kind: 'human', color: PLAYER_COLORS[0] },
   { name: 'Vesta', kind: 'normal', color: PLAYER_COLORS[1] },
   { name: 'Ceres', kind: 'normal', color: PLAYER_COLORS[2] },
 ];
@@ -82,7 +83,7 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
   const session = useSession();
   const [hosting, setHosting] = useState(false);
   const [hostErr, setHostErr] = useState<string | null>(null);
-  const [seats, setSeats] = useState<Seat[]>(DEFAULT_SEATS);
+  const { seats, update, add, remove } = useSeats<Seat>(DEFAULT_SEATS);
   const [corporateEra, setCorporateEra] = useState(true);
   const [seed, setSeed] = useState('');
   const [board, setBoard] = useState<BoardId>('tharsis');
@@ -96,15 +97,15 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
   const pick = (ids: string[]) => { setPicked(ids); savePickedGroups(ids); };
   const custom = cardsInGroups(lib, picked).slice(0, MAX_CUSTOM);
   const settings = { board, milestones: ma.sel.milestones, awards: ma.sel.awards, expansions: ex, ...(custom.length ? { custom } : {}) };
-  const update = (i: number, patch: Partial<Seat>) => setSeats((x) => x.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const addSeat = () => setSeats((x) => {
-    const color = PLAYER_COLORS.find((c) => !x.some((s) => s.color === c))!;
-    const name = CPU_NAMES.find((n) => !x.some((s) => s.name === n)) ?? `Player ${x.length + 1}`;
-    return [...x, { name, kind: 'normal', color }];
+  const addSeat = () => add({
+    name: CPU_NAMES.find((n) => !seats.some((s) => s.name === n)) ?? `Player ${seats.length + 1}`, kind: 'normal',
+    color: PLAYER_COLORS.find((c) => !seats.some((s) => s.color === c))!,
   });
-  const names = seats.map((s) => s.name.trim());
-  const valid = names.every(Boolean) && new Set(names).size === names.length;
+  const problem = namesProblem(seats.map((s) => s.name));
+  const valid = !problem;
+  const remember = () => { if (seats[0].kind === 'human') rememberName(seats[0].name, session); };
   const start = () => {
+    remember();
     onStart(createGame(seats.map((s) => ({ name: s.name.trim(), color: s.color, cpu: s.kind === 'human' ? null : s.kind })), {
       corporateEra, seed: seed.trim() ? Number(seed) || hash(seed) : undefined, ...settings,
     }));
@@ -145,7 +146,7 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
           {seats.map((s, i) => (
             <li key={i} className="seat" style={{ ['--pc' as string]: s.color }}>
               <label className="sr-only" htmlFor={`name-${i}`}>Player {i + 1} name</label>
-              <input id={`name-${i}`} value={s.name} maxLength={16} onChange={(e) => update(i, { name: e.target.value })} />
+              <input id={`name-${i}`} value={s.name} maxLength={NAME_MAX} placeholder={i === 0 ? 'Your name' : 'Name'} autoComplete={i === 0 ? 'given-name' : 'off'} onChange={(e) => update(i, { name: e.target.value })} />
               <label className="sr-only" htmlFor={`kind-${i}`}>Player {i + 1} controller</label>
               <select id={`kind-${i}`} value={s.kind} onChange={(e) => update(i, { kind: e.target.value as Seat['kind'] })}>
                 <option value="human">Human</option>
@@ -157,7 +158,7 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
               <select id={`color-${i}`} value={s.color} onChange={(e) => update(i, { color: e.target.value })} className="color-select">
                 {PLAYER_COLORS.map((c, j) => <option key={c} value={c} disabled={seats.some((o, k) => k !== i && o.color === c)}>{PLAYER_COLOR_NAMES[j]}</option>)}
               </select>
-              <button type="button" className="icon-btn" aria-label={`Remove ${s.name}`} disabled={seats.length <= 2} onClick={() => setSeats((x) => x.filter((_, j) => j !== i))}>×</button>
+              <button type="button" className="icon-btn" aria-label={`Remove ${s.name || `player ${i + 1}`}`} disabled={seats.length <= 2} onClick={() => remove(i)}>×</button>
             </li>
           ))}
         </ol>
@@ -206,7 +207,7 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
             <button type="button" className="btn big ghost" disabled={!valid || hosting || seats[0].kind !== 'human'}
               title="Other Human seats become open seats for friends to join"
               onClick={async () => {
-                setHosting(true); setHostErr(null);
+                setHosting(true); setHostErr(null); remember();
                 try { onOnline(await hostRoom(seats.map((x) => ({ ...x, name: x.name.trim() })), corporateEra, !!session, settings)); }
                 catch (e) { setHostErr((e as Error).message); }
                 finally { setHosting(false); }
@@ -215,7 +216,7 @@ function Menu({ onStart, onOnline, onGallery, onCustom }: { onStart: (s: GameSta
             </button>
           )}
         </div>
-        {!valid && <p className="warn">Give every player a different name.</p>}
+        {problem && <p className="warn">{problem}</p>}
         {onlineEnabled && valid && seats[0].kind !== 'human' && <p className="muted">To host online, make the first seat yours (Human).</p>}
         {onlineEnabled && <p className="muted small-print">Online: the first seat is you; other Human seats are left open for friends, who join with the game’s code.</p>}
         {hostErr && <p className="warn" role="alert">{hostErr}</p>}

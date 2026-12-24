@@ -16,6 +16,7 @@ import { RES_LABEL, resLabel, signed } from '../format';
 import { actionLine, canConvertHeat, canConvertPlants, cardActionMove, cardQueued, queuePlace, toggleCardQueued } from '../turn';
 import { cardGroups, effectText, tagList, twoColumns } from './facts';
 import { Chevron, Pict } from './Pict';
+import { useWho } from '../who';
 import type { TableProps } from './types';
 
 export type OpenCard = (id: string, pid: number) => void;
@@ -217,6 +218,7 @@ export function MatPage({ t, pid, cards, near, open, setCards }: { t: TableProps
 // ---------- two mats side by side ----------
 export function Split({ t, a, b, open, turn }: { t: TableProps; a: number; b: number; open: OpenCard; turn: (by: 1 | -1) => void }) {
   const { view, viewer } = t;
+  const { who } = useWho(view, viewer);
   const pair = [a, b];
   const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
@@ -234,7 +236,7 @@ export function Split({ t, a, b, open, turn }: { t: TableProps; a: number; b: nu
       onClickCapture={(e) => { if (swiped.current) { e.stopPropagation(); e.preventDefault(); } }}>
       {cells('head', (pid) => {
         const p = view.players[pid];
-        return <><b>{pid === viewer ? 'You' : p.name}</b><span>{score(view, pid).total} VP, TR {p.tr}<br />{p.hand.length} in hand</span></>;
+        return <><b>{who(pid)}</b><span>{score(view, pid).total} VP, TR {p.tr}<br />{p.hand.length} in hand</span></>;
       })}
       {cells('duel', (pid, other) => RESOURCES.map((r) => {
         const p = view.players[pid], q = view.players[other];

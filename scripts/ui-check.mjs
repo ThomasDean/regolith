@@ -19,6 +19,7 @@ async function page(width, height) {
 // --- desktop: menu, setup, first turn
 const d = await page(1440, 960);
 await d.screenshot({ path: `${out}/01-menu.png` });
+await d.locator('#name-0').fill('Tom');
 await d.getByRole('button', { name: 'Start game' }).click();
 await d.waitForSelector('.start-view');
 await d.screenshot({ path: `${out}/02-setup.png` });
@@ -54,6 +55,7 @@ console.log('fuzz clicks', clicks, 'generation', gen, 'game over', await d.locat
 // --- phone
 const m = await page(390, 844);
 await m.screenshot({ path: `${out}/06-phone-menu.png`, fullPage: true });
+await m.locator('#name-0').fill('Tom');
 await m.getByRole('button', { name: /Resume|Start game/ }).first().click();
 await m.waitForTimeout(1500);
 await m.screenshot({ path: `${out}/07-phone-table.png`, fullPage: false });

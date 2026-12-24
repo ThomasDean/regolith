@@ -9,13 +9,13 @@ import { awardCost, canClaimMilestone, canSP, MILESTONE_COST, spCost } from '../
 import { MADialog, type MAPick } from '../MA';
 import { Pic } from '../Art';
 import { projectMove } from '../turn';
+import { useWho } from '../who';
 import { colonyGains, eventGains, EVENT_ART, gainsText, goalArt, goalList, partyGain, PARTY_ART, REWARD_PIC, towers, tradeStep, type Tower } from './facts';
 import { Cube, Figure, GainView, Pict, Ship } from './Pict';
 import { BottomSheet, OverTable } from './BottomSheet';
 import type { TableProps } from './types';
 
 const colorOf = (s: GameState, d: number) => (d === NEUTRAL ? '#c9bfb2' : s.players[d].color);
-const who = (s: GameState, d: number, viewer: number | null) => (d === NEUTRAL ? 'Neutral' : d === viewer ? 'You' : s.players[d].name);
 
 // ---------------- tracks ----------------
 const mix = (a: number[], b: number[], k: number) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(',')})`;
@@ -72,6 +72,7 @@ function GoalMedal({ kind, id, chip, owner }: { kind: MAPick['kind']; id: string
 
 export function Goals({ t }: { t: TableProps }) {
   const { view: s, viewer } = t;
+  const { who } = useWho(s, viewer);
   const [pick, setPick] = useState<MAPick | null>(null);
   const { milestones, awards } = goalList(s);
   // four or five players: a number each over a short bar, side by side, so ten goals still fit
@@ -92,11 +93,11 @@ export function Goals({ t }: { t: TableProps }) {
     return (
       <button key={g.id} type="button" className={`pt-goal ${owner ? 'owned' : ''} ${closed ? 'closed' : ''} ${ready ? 'ready' : ''}`} onClick={() => setPick({ kind, id: g.id })}
         style={owner ? { ['--pc' as string]: s.players[owner.pid].color } : undefined}
-        aria-label={`${g.name}, ${isM ? 'milestone' : 'award'}: ${g.text}. ${owner ? `${isM ? 'Claimed' : 'Funded'} by ${who(s, owner.pid, viewer)}. ` : ''}${vals.map((x) => `${who(s, x.p.id, viewer)} ${x.v}`).join(', ')}`}>
+        aria-label={`${g.name}, ${isM ? 'milestone' : 'award'}: ${g.text}. ${owner ? `${isM ? 'Claimed' : 'Funded'} by ${who(owner.pid)}. ` : ''}${vals.map((x) => `${who(x.p.id)} ${x.v}`).join(', ')}`}>
         <GoalMedal kind={kind} id={g.id} chip={isM ? (g.id === 'terraformer' ? `${need}` : `×${need}`) : 'most'} owner={owner ? s.players[owner.pid].color : undefined} />
         <span className="pt-goal-body">
           <b>{g.name}</b>
-          <span className="pt-goal-what">{owner ? `${owner.pid === viewer ? 'You' : s.players[owner.pid].name} ${isM ? 'claimed it' : 'funded it'}` : canClaim ? `Claim for ${MILESTONE_COST} M€` : art.short || g.text}</span>
+          <span className="pt-goal-what">{owner ? `${who(owner.pid)} ${isM ? 'claimed it' : 'funded it'}` : canClaim ? `Claim for ${MILESTONE_COST} M€` : art.short || g.text}</span>
           <span className={`pt-bars ${many ? 'many' : ''}`}>
             {vals.map(({ p, v }) => {
               const lead = v > 0 && v === top;
@@ -130,6 +131,7 @@ export function Goals({ t }: { t: TableProps }) {
 const PAYS = ['mc', 'energy', 'titanium'] as const;
 export function Colonies({ t }: { t: TableProps }) {
   const { view, s, viewer } = t;
+  const { who } = useWho(view, viewer);
   const [trade, setTrade] = useState<string | null>(null);
   const tiles = view.colonies ?? [];
   const free = viewer !== null ? fleetsFree(view, viewer) : 0;
@@ -143,8 +145,8 @@ export function Colonies({ t }: { t: TableProps }) {
       <div className="pt-fleets" role="group" aria-label="Trade fleets">
         {view.players.length < 4 && <b>Fleets</b>}
         {view.players.map((p) => (
-          <span key={p.id} className="pt-fleet" title={`${who(view, p.id, viewer)}: ${fleetsFree(view, p.id)} of ${p.fleets ?? 0} fleets free`}>
-            <span className="pt-fleet-name" style={{ color: p.color }}>{who(view, p.id, viewer)}</span>
+          <span key={p.id} className="pt-fleet" title={`${who(p.id)}: ${fleetsFree(view, p.id)} of ${p.fleets ?? 0} fleets free`}>
+            <span className="pt-fleet-name" style={{ color: p.color }}>{who(p.id)}</span>
             {Array.from({ length: p.fleets ?? 0 }, (_, i) => <Ship key={i} color={p.color} size={22} out={i >= (p.fleets ?? 0) - (p.fleetsUsed ?? 0)} />)}
           </span>
         ))}
@@ -163,12 +165,12 @@ export function Colonies({ t }: { t: TableProps }) {
                 <b>{d.name}</b>
                 <span title={`Owners get ${d.bonusText} whenever anyone trades here. Building gives ${d.buildText}.`}>Owners {g.bonus.map((x) => <GainView key={x.pic} g={x} size={15} />)}<i />Build {g.build.map((x) => <GainView key={x.pic} g={x} size={15} />)}</span>
               </div>
-              <span className={`pt-dock-ring ${c.fleet !== null ? 'in' : ''}`} style={c.fleet !== null ? { ['--pc' as string]: colorOf(view, c.fleet) } : undefined} title={c.fleet !== null ? `${who(view, c.fleet, viewer)} traded here this generation` : 'No fleet here yet'}>
+              <span className={`pt-dock-ring ${c.fleet !== null ? 'in' : ''}`} style={c.fleet !== null ? { ['--pc' as string]: colorOf(view, c.fleet) } : undefined} title={c.fleet !== null ? `${who(c.fleet)} traded here this generation` : 'No fleet here yet'}>
                 {c.fleet !== null && <Ship color={colorOf(view, c.fleet)} size={24} />}
               </span>
               <button type="button" className={`pt-trade ${canGo ? 'go' : ''}`} disabled={!canGo} aria-expanded={trade === c.id} onClick={() => setTrade(trade === c.id ? null : c.id)}
-                aria-label={c.fleet !== null ? `${who(view, c.fleet, viewer)} traded here` : `Trade with ${d.name} for ${pays.n} ${d.tradeText}`}>
-                {c.fleet !== null ? <><small>{who(view, c.fleet, viewer)}</small><b>traded</b></> : viewer !== null && !free ? <><small>Your fleet</small><b>is out</b></> : <><small>Trade for</small><b className="pt-trade-get">{pays.n}<Pict p={pays.pic} size={18} /></b></>}
+                aria-label={c.fleet !== null ? `${who(c.fleet)} traded here` : `Trade with ${d.name} for ${pays.n} ${d.tradeText}`}>
+                {c.fleet !== null ? <><small>{who(c.fleet)}</small><b>traded</b></> : viewer !== null && !free ? <><small>Your fleet</small><b>is out</b></> : <><small>Trade for</small><b className="pt-trade-get">{pays.n}<Pict p={pays.pic} size={18} /></b></>}
               </button>
             </div>
             {trade === c.id && canGo && (
@@ -183,7 +185,7 @@ export function Colonies({ t }: { t: TableProps }) {
                   <li key={i} className={`${i === c.track ? 'here' : i < c.track ? 'under' : ''} ${i === at && at !== c.track ? 'boost' : ''} ${i < 3 ? 'berth' : ''}`}>
                     {i === c.track && <span className="pt-marker"><Cube color="#fffaf0" size={19} /></span>}
                     <span className="pt-step">{typeof d.steps[i] === 'number' && <b>{v.n}</b>}<Pict p={v.pic} size={16} /></span>
-                    {i < 3 && (owner !== undefined ? <span className="pt-berth" title={`${who(view, owner, viewer)}’s colony`}><Cube color={colorOf(view, owner)} size={16} /></span>
+                    {i < 3 && (owner !== undefined ? <span className="pt-berth" title={`${who(owner)}’s colony`}><Cube color={colorOf(view, owner)} size={16} /></span>
                       : canPlace && i === c.colonies.length ? <button type="button" className="pt-berth build" onClick={() => build(c.id)} aria-label={`Build a colony on ${d.name} for ${spCost(s, viewer!, 'colony')} M€`}>{spCost(s, viewer!, 'colony')} M€</button>
                         : <span className="pt-berth empty" title="Open colony space" />)}
                   </li>
@@ -220,6 +222,7 @@ function Bench({ s, id }: { s: GameState; id: PartyId }) {
 
 export function Turmoil({ t }: { t: TableProps }) {
   const { view, s, viewer } = t;
+  const { me, who } = useWho(view, viewer);
   const [party, setParty] = useState<PartyId | null>(null);
   const [event, setEvent] = useState<string | null>(null);
   const tm = T(view);
@@ -230,8 +233,8 @@ export function Turmoil({ t }: { t: TableProps }) {
   const rule = PARTY_DEFS[tm.ruling], next = PARTY_DEFS[tm.dominant];
   const nextChair = tm.parties[tm.dominant].leader;
   const pol = rule.policyAction;
-  const me = viewer !== null ? s.players[viewer] : null;
-  const canPolicy = !!pol && !!me && t.canPlay && !(pol.once && me.policyUsed) && me.res.mc >= pol.cost;
+  const mine = viewer !== null ? s.players[viewer] : null;
+  const canPolicy = !!pol && !!mine && t.canPlay && !(pol.once && mine.policyUsed) && mine.res.mc >= pol.cost;
   const pd = party ? PARTY_DEFS[party] : null;
   const usual = (gs: ReturnType<typeof eventGains>) => (gs.length ? gs.map((g) => <GainView key={g.pic} g={g} size={16} />) : <span className="pt-nil">no effect</span>);
   return (
@@ -254,14 +257,14 @@ export function Turmoil({ t }: { t: TableProps }) {
       </div>
       <div className="pt-power">
         <div className="pt-gov" style={{ ['--party' as string]: rule.color }}>
-          <div className="pt-gov-head"><Figure color={colorOf(view, tm.chairman)} size={38} crown={rule.color} /><span><small>In power</small><b>{rule.name}</b><span>{tm.chairman === viewer ? 'You chair' : `${who(view, tm.chairman, viewer)} chair${tm.chairman === NEUTRAL ? '' : 's'}`}</span></span></div>
+          <div className="pt-gov-head"><Figure color={colorOf(view, tm.chairman)} size={38} crown={rule.color} /><span><small>In power</small><b>{rule.name}</b><span>{me(tm.chairman) ? 'You chair' : `${who(tm.chairman)} chair${tm.chairman === NEUTRAL ? '' : 's'}`}</span></span></div>
           {pol && viewer !== null
-            ? <button type="button" className={`pt-policy ${canPolicy ? 'go' : ''}`} disabled={!canPolicy} onClick={() => t.act({ t: 'policy' })}>{pol.once && me?.policyUsed ? 'Used this generation' : pol.text}</button>
+            ? <button type="button" className={`pt-policy ${canPolicy ? 'go' : ''}`} disabled={!canPolicy} onClick={() => t.act({ t: 'policy' })}>{pol.once && mine?.policyUsed ? 'Used this generation' : pol.text}</button>
             : <p>{rule.policyText}</p>}
         </div>
         <div className="pt-gov next" style={{ ['--party' as string]: next.color }}>
-          <div className="pt-gov-head"><Figure color={nextChair === null ? '#c9bfb2' : colorOf(view, nextChair)} size={38} crown={next.color} /><span><small>Next in power</small><b>{next.name}</b><span>{nextChair === null ? 'No leader yet' : nextChair === viewer ? 'You will chair' : `${who(view, nextChair, viewer)} will chair`}</span></span></div>
-          <p className="pt-share" title={next.bonusText}>{view.players.map((p) => { const g = partyGain(view, tm.dominant, p.id); return <span key={p.id} style={{ color: p.color }}>{who(view, p.id, viewer)} {g ? <GainView g={g} size={15} /> : '0'}</span>; })}</p>
+          <div className="pt-gov-head"><Figure color={nextChair === null ? '#c9bfb2' : colorOf(view, nextChair)} size={38} crown={next.color} /><span><small>Next in power</small><b>{next.name}</b><span>{nextChair === null ? 'No leader yet' : me(nextChair) ? 'You will chair' : `${who(nextChair)} will chair`}</span></span></div>
+          <p className="pt-share" title={next.bonusText}>{view.players.map((p) => { const g = partyGain(view, tm.dominant, p.id); return <span key={p.id} style={{ color: p.color }}>{who(p.id)} {g ? <GainView g={g} size={15} /> : '0'}</span>; })}</p>
         </div>
       </div>
       <div className="pt-benches">
@@ -289,7 +292,7 @@ export function Turmoil({ t }: { t: TableProps }) {
         <BottomSheet title={eventDef(event).name} onClose={() => setEvent(null)}>
           <p>{eventDef(event).text}</p>
           <p className="muted">{event === tm.current ? 'It happens at the end of this generation.' : `When it moves up to happen, a neutral delegate joins ${PARTY_DEFS[eventDef(event).current].name}.`} As things stand:</p>
-          <ul className="pt-each">{view.players.map((p) => { const gs = eventGains(view, event, p.id); return <li key={p.id} style={{ ['--pc' as string]: p.color }} aria-label={`${who(view, p.id, viewer)}: ${gainsText(gs) || 'no effect'}`}><b>{who(view, p.id, viewer)}</b><span>{usual(gs)}</span><small>influence {influence(view, p.id)}</small></li>; })}</ul>
+          <ul className="pt-each">{view.players.map((p) => { const gs = eventGains(view, event, p.id); return <li key={p.id} style={{ ['--pc' as string]: p.color }} aria-label={`${who(p.id)}: ${gainsText(gs) || 'no effect'}`}><b>{who(p.id)}</b><span>{usual(gs)}</span><small>influence {influence(view, p.id)}</small></li>; })}</ul>
         </BottomSheet>
       )}
     </div>

@@ -91,7 +91,9 @@ The menu's **Host online** button opens a game from the player list: the first s
 2. **Edge Function:** either add a `SUPABASE_ACCESS_TOKEN` repository secret (supabase.com → Account → Access Tokens) so `.github/workflows/deploy-edge.yml` deploys on every engine change, or run `npx supabase login` then `npm run deploy:edge` locally. It deploys with JWT verification off because it checks the caller's sign-in itself.
 3. **Guests:** Authentication → Sign In / Providers → turn on **Allow anonymous sign-ins**. Without it, everyone has to sign in with Google first.
 
-Tests: `tests/online.test.ts` plays whole online games through the referee from redacted views; `tests/sql.test.ts` runs the migrations in PGlite and checks the lobby functions and permissions; `node scripts/edge-smoke.mjs` plays a game through the built bundle; `node scripts/edge-push-smoke.mjs` checks that bundle sends a push to the right player's devices; `node scripts/online-sim-check.mjs` clicks through `#online-sim` in a browser.
+Tests: `tests/online.test.ts` plays whole online games through the referee from redacted views; `tests/sql.test.ts` runs the migrations in PGlite and checks the lobby functions and permissions; `node scripts/edge-smoke.mjs` plays a game through the built bundle; `node scripts/edge-push-smoke.mjs` checks that bundle sends a push to the right player's devices; `node scripts/online-sim-check.mjs` clicks through `#online-sim` in a browser. `node scripts/online-turn-check.mjs http://localhost:5173/regolith` plays the simulation with a slow referee (`?lag=180` delays every reply) and fails if "Your turn" pops up for anyone but the player whose turn has just come.
+
+**Names.** `src/shell/playerName.ts` decides the name both games offer: signed in, the one the account last played under (kept in its user metadata as `player_name`), else its Google first name; signed out, the one this device last used. "You" isn't allowed as a name, since rivals would read it as themselves.
 
 ## Install on a phone, and turn alerts
 

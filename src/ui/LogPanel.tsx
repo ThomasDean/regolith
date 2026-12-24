@@ -4,11 +4,11 @@ import { RESOURCES } from '../engine/types';
 import { CARDS } from '../engine/cards';
 import { ResIcon, TrIcon } from './Icons';
 import { resLabel, signed } from './format';
-
-const who = (s: GameState, pid: number, viewer: number | null) => (pid === viewer && !s.players[pid].cpu ? 'You' : s.players[pid].name);
+import { useWho } from './who';
 
 /** What one log entry changed, as small chips grouped by player. */
 export function FxChips({ s, fx, viewer, actor }: { s: GameState; fx: LogFx; viewer: number | null; actor: number | null }) {
+  const { who } = useWho(s, viewer);
   const params: string[] = [];
   if (fx.temp) params.push(`${signed(fx.temp)}°C`);
   if (fx.oxy) params.push(`${signed(fx.oxy)}% O₂`);
@@ -24,7 +24,7 @@ export function FxChips({ s, fx, viewer, actor }: { s: GameState; fx: LogFx; vie
         const other = actor !== null && e.pid !== actor;
         return (
           <span key={e.pid} className={`fx-group ${other ? 'other' : ''}`} style={{ ['--pc' as string]: p.color }}>
-            <span className="fx-who"><span className="swatch" aria-hidden="true" />{who(s, e.pid, viewer)}</span>
+            <span className="fx-who"><span className="swatch" aria-hidden="true" />{who(e.pid)}</span>
             {e.tr ? <span className={`fx-chip ${e.tr < 0 ? 'down' : 'up'}`}><TrIcon size={13} />{signed(e.tr)} TR</span> : null}
             {RESOURCES.filter((r) => e.res?.[r]).map((r: Res) => (
               <span key={r} className={`fx-chip ${e.res![r]! < 0 ? 'down' : 'up'}`} title={`${signed(e.res![r]!)} ${r === 'mc' ? 'M€' : r}`}><ResIcon r={r} size={13} />{signed(e.res![r]!)}</span>
@@ -42,9 +42,9 @@ export function FxChips({ s, fx, viewer, actor }: { s: GameState; fx: LogFx; vie
   );
 }
 
-export function entryText(s: GameState, l: LogEntry, viewer: number | null): string {
+export function entryText(l: LogEntry, who: (pid: number) => string): string {
   if (l.text) return l.text;
-  if (l.pid !== null) return `${who(s, l.pid, viewer)}: effect resolved`;
+  if (l.pid !== null) return `${who(l.pid)}: effect resolved`;
   return '';
 }
 
@@ -65,6 +65,7 @@ export function useLog(s: GameState, viewer: number | null) {
  */
 export function LogPanel({ s, viewer, log, onReplay, catchUp, onDismissCatchUp, dock = true }: { s: GameState; viewer: number | null; log: ReturnType<typeof useLog>; onReplay?: () => void; catchUp: number; onDismissCatchUp?: () => void; dock?: boolean }) {
   const { open, setOpen, unread } = log;
+  const { who } = useWho(s, viewer);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -89,7 +90,7 @@ export function LogPanel({ s, viewer, log, onReplay, catchUp, onDismissCatchUp, 
                 ? [<li key={`g-${l.gen}-${l.n ?? i}`} className="log-gen" aria-hidden="true">Generation {l.gen}</li>] : [];
               return [...head, (
                 <li key={l.n ?? s.log.length - i} className={l.pid === null ? 'sys' : ''} style={l.pid !== null ? { ['--pc' as string]: s.players[l.pid].color } : undefined}>
-                  <span className="log-text">{entryText(s, l, viewer)}</span>
+                  <span className="log-text">{entryText(l, who)}</span>
                   {l.fx && <FxChips s={s} fx={l.fx} viewer={viewer} actor={l.pid} />}
                 </li>
               )];

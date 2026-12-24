@@ -5,6 +5,8 @@ import { maDef } from '../engine/ma';
 import { Medal } from './Art';
 import { Dialog } from './Dialog';
 import { FamilyBadge } from './Setup';
+import { useWho } from './who';
+import { isYou } from '../shell/playerName';
 
 export type MAPick = { kind: 'milestone' | 'award'; id: string };
 
@@ -46,6 +48,7 @@ export function MAPanel({ s, viewer, canAct, act, detailed }: { s: GameState; vi
 }
 
 export function MADialog({ s, pick, viewer, canAct, onClose, act, hero }: { s: GameState; pick: MAPick; viewer: number | null; canAct: boolean; onClose: () => void; act: (a: Action) => void; hero?: React.ReactNode }) {
+  const { me } = useWho(s, viewer);
   const isM = pick.kind === 'milestone';
   const def = (isM ? gameMilestones(s) : gameAwards(s)).find((x) => x.id === pick.id)!;
   const owner = (isM ? s.milestones : s.awards).find((x) => x.id === pick.id);
@@ -58,7 +61,7 @@ export function MADialog({ s, pick, viewer, canAct, onClose, act, hero }: { s: G
   const can = viewer !== null && canAct && (isM ? canClaimMilestone(s, viewer, pick.id) : canFundAward(s, viewer, pick.id));
   const full = (isM ? s.milestones : s.awards).length >= 3;
   let status: string;
-  if (owner) status = `${isM ? 'Claimed' : 'Funded'} by ${owner.pid === viewer ? 'you' : s.players[owner.pid].name}.`;
+  if (owner) status = `${isM ? 'Claimed' : 'Funded'} by ${me(owner.pid) ? 'you' : s.players[owner.pid].name}.`;
   else if (full) status = `All three ${isM ? 'milestones are claimed' : 'awards are funded'}.`;
   else status = `Open. ${isM ? 'Claim' : 'Fund'} it for ${cost} M€.`;
   const why = !owner && !full && viewer !== null && !can
@@ -87,7 +90,7 @@ export function MADialog({ s, pick, viewer, canAct, onClose, act, hero }: { s: G
             const reached = isM && v >= need!;
             return (
               <tr key={p.id} style={{ ['--pc' as string]: p.color }} className={place === '1st' || (owner && owner.pid === p.id) ? 'lead' : ''}>
-                <th scope="row"><span className="swatch" aria-hidden="true" />{p.name}{p.id === viewer && p.name.trim().toLowerCase() !== 'you' ? ' (you)' : ''}</th>
+                <th scope="row"><span className="swatch" aria-hidden="true" />{p.name}{me(p.id) && !isYou(p.name) ? ' (you)' : ''}</th>
                 <td>{isM ? <><b>{v}</b>/{need}{reached && <span className="ma-ok"> ✓</span>}</> : <b>{v}</b>}</td>
                 <td>{isM ? (owner?.pid === p.id ? 'Claimed' : reached && !owner && !full ? 'Can claim' : '') : place}</td>
               </tr>

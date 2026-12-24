@@ -46,13 +46,13 @@ await shot('d-table-full', '/regolith?local=mid', 1440, 960, { full: true, act: 
 await shot('d-exp-full', '/regolith?local=exp', 1440, 960, { full: true, act: reveal });
 await shot('d-over', '/regolith?local=over', 1440, 960);
 await shot('d-gallery', '/regolith#gallery', 1440, 960);
-await shot('d-start', '/regolith', 1440, 960, { act: async (p) => { await p.getByRole('button', { name: 'Start game' }).click(); await p.waitForSelector('.start-view'); await p.waitForTimeout(500); } });
+await shot('d-start', '/regolith', 1440, 960, { act: async (p) => { await p.locator('#name-0').fill('Tom'); await p.getByRole('button', { name: 'Start game' }).click(); await p.waitForSelector('.start-view'); await p.waitForTimeout(500); } });
 await shot('d-card', '/regolith?local=mid', 1440, 960, { act: async (p) => { await reveal(p); await p.locator('.hand-cards .card').first().click(); await p.waitForTimeout(400); } });
 await shot('d-ma', '/regolith?local=mid', 1440, 960, { act: async (p) => { await reveal(p); await p.locator('.ma-chip').first().click(); await p.waitForTimeout(400); } });
 await shot('m-hub', '/', 390, 844, { mobile: true, full: true });
 await shot('m-menu', '/regolith', 390, 844, { mobile: true });
 await shot('m-table', '/regolith?local=mid', 390, 844, { mobile: true, act: reveal });
 await shot('m-table-full', '/regolith?local=mid', 390, 844, { mobile: true, full: true, act: reveal });
-await shot('m-start', '/regolith', 390, 844, { mobile: true, act: async (p) => { await p.getByRole('button', { name: 'Start game' }).click(); await p.waitForSelector('.start-view'); await p.waitForTimeout(500); } });
+await shot('m-start', '/regolith', 390, 844, { mobile: true, act: async (p) => { await p.locator('#name-0').fill('Tom'); await p.getByRole('button', { name: 'Start game' }).click(); await p.waitForSelector('.start-view'); await p.waitForTimeout(500); } });
 console.log(errors.length ? `ERRORS:\n${errors.join('\n')}` : 'no page errors');
 await browser.close();

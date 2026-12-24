@@ -31,11 +31,12 @@ import { buildReplay, loadSeen, replayStart, saveSeen, type Replay } from './rep
 import { fmtTemp, RES_LABEL, resLabel } from './format';
 import {
   actionLine, canConvertHeat, canConvertPlants, cardActionMove, cardQueued, deciderOf, passQueued, projectMove, queuePlace, SP_ART, SP_EFFECT, statusOf,
-  toggleCardQueued, togglePassQueued, whyNot, type Queue,
+  toggleCardQueued, togglePassQueued, turnJustCame, whyNot, type Queue,
 } from './turn';
 import { PayControl } from './PayControl';
 import { PhoneHead, PhoneTable } from './phone/PhoneTable';
 import { usePhone } from './phone/usePhone';
+import { isMe, SharedDevice, useWho } from './who';
 import { cloudEnabled, currentCloudId, putSave, useSession } from '../cloud';
 import { BannerView, CardShowcase, Confetti, diffEvents, FxContext, loadFxSetting, saveFxSetting, Toasts, type Banner, type Showcase, type Toast } from './Fx';
 import type { SeatRow } from '../online/protocol';
@@ -71,9 +72,14 @@ interface Entry { s: GameState; actor: number | null }
 interface Draft { base: GameState; version?: number; steps: { a: Action; s: GameState; /** made by the same tap as the step before */ linked?: boolean }[]; committing?: boolean }
 
 export function Game({ initial, onExit, online, saveId }: { initial: GameState; onExit: () => void; online?: OnlineLink; saveId?: string }) {
-  const [hist, setHist] = useState<Entry[]>([{ s: online?.view ?? initial, actor: null }]);
-  /** the game as the server (or this device's save) has it */
-  const live = hist[hist.length - 1].s;
+  // on one device, the game so far; online, the server's latest view is the game
+  const [hist, setHist] = useState<Entry[]>([{ s: initial, actor: null }]);
+  /**
+   * The game as the server (or this device's save) has it. Online it is read straight from the
+   * server's view, never copied in afterwards: a copy lags one step behind, so confirming your turn
+   * would show the old table for a moment and announce "Your turn" again.
+   */
+  const live = online?.view ?? hist[hist.length - 1].s;
   // the game's custom cards must be in the catalogue before anything shows them
   ensureCustom(live);
   // your turn is played as a draft first: every step can be undone until you confirm the turn,
@@ -85,6 +91,8 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
   const humans = s.players.filter((p) => !p.cpu).map((p) => p.id);
   const [localViewer, setViewer] = useState<number | null>(humans.length === 1 ? humans[0] : null);
   const viewer = online ? (online.seat >= 0 ? online.seat : null) : localViewer;
+  /** several people passing this device round: everyone goes by name, nobody is "you" */
+  const shared = !online && humans.length > 1;
   const [error, setError] = useState<string | null>(null);
   const [cpuSpeed, setCpuSpeed] = useState(450);
   const [viewCards, setViewCards] = useState<number | null>(null);
@@ -157,6 +165,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
       for (const a of actions) await sendRef.current!(a);
     } catch (e) {
       setError(`${(e as Error).message} Your turn was reloaded from the server.`);
+      if (steps.length) lastOp.current = 'undo'; // back to where the turn began: nothing happened, so nothing to play out
     } finally {
       setSending(false);
       setDraft(null);
@@ -211,18 +220,6 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
   };
   const turnReady = drafting && (deciderOf(s) !== viewer || s.phase !== draft!.base.phase || s.generation !== draft!.base.generation);
 
-  // online: each newer server view becomes the next step, so effects play as they do locally
-  const onlineView = online?.view;
-  useEffect(() => {
-    if (!onlineView) return;
-    setHist((h) => {
-      const cur = h[h.length - 1].s;
-      if (cur === onlineView) return h;
-      lastOp.current = 'act';
-      return [...h.slice(-80), { s: onlineView, actor: deciderOf(cur) }];
-    });
-  }, [onlineView]);
-
   useEffect(() => { if (!online && saveId) regolithSaves.save(saveId, live); }, [live, online, saveId]);
 
   // cloud sync: a couple of seconds after the last change (right away when the game ends)
@@ -257,12 +254,13 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
     const a = prevS.current;
     const s = view;
     prevS.current = s;
-    const op = lastOp.current;
+    // online, a view we didn't step to ourselves is news from the server: play it out like a move
+    const op = lastOp.current ?? (online && s === live ? 'act' : null);
     lastOp.current = null;
     holdRef.current = 0;
     if (a === s || op !== 'act') return;
     const ev = diffEvents(a, s);
-    const name = (pid: number) => (pid === viewer && !s.players[pid].cpu ? 'You' : s.players[pid].name);
+    const name = (pid: number) => (isMe(s, pid, viewer, shared) ? 'You' : s.players[pid].name);
     const tiles = ev.flatMap((e) => (e.k === 'tile' ? [e.space] : []));
     if (tiles.length) {
       setFresh(tiles);
@@ -288,7 +286,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
       if (e.k === 'action' && e.pid !== viewer && !ev.some((x) => x.k === 'pass' || x.k === 'tile' || x.k === 'param')) pushToast({ pid: e.pid, tone: 'info', text: e.text });
       if (e.k === 'generation' && fxOn) {
         const mine = viewer !== null ? e.production.find((x) => x.pid === viewer) : undefined;
-        const first = s.firstPlayer === viewer && !s.players[s.firstPlayer].cpu ? 'You go first' : `${s.players[s.firstPlayer].name} goes first`;
+        const first = isMe(s, s.firstPlayer, viewer, shared) ? 'You go first' : `${s.players[s.firstPlayer].name} goes first`;
         setBanner({ key: ++fxKey.current, tone: 'gen', title: `Generation ${e.gen}`, sub: `${mine ? `You collected ${mine.mc} M€` : 'Production paid out'} · ${first}` });
         bannered = true;
         if (cpuSpeed > 120) holdRef.current = Math.max(holdRef.current, 1500);
@@ -298,9 +296,8 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
         bannered = true;
       }
     }
-    // your turn, when playing alone against CPUs
-    const d = deciderOf(s);
-    if (fxOn && !bannered && (online || humans.length === 1) && d === viewer && deciderOf(a) !== d && s.phase === 'action' && !s.prompt) {
+    // your turn: not on a shared device, where the hand-over already says who's next
+    if (fxOn && !bannered && !shared && turnJustCame(a, s, viewer)) {
       setBanner({ key: ++fxKey.current, tone: 'turn', title: 'Your turn' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -401,7 +398,8 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
     setShow(null); setBanner(null);
     setReplay({ r: buildReplay(s, from), i: 0, playing: true });
   };
-  const stopReplay = useCallback(() => setReplay(null), []);
+  /** back to the table as it stands, without playing the rest of the moves out again */
+  const stopReplay = useCallback(() => { lastOp.current = 'undo'; setReplay(null); }, []);
   useEffect(() => {
     if (!replay || !replay.playing) return;
     const last = replay.r.frames.length - 1;
@@ -410,15 +408,15 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
     const busy = next?.fx?.p?.some((e) => e.played?.length || e.corp) ? 1900 : next?.fx?.tiles ? 1300 : 900;
     const delay = replay.i >= last ? 900 : (replay.i === 0 ? 600 : 0) + (fxOn ? busy : 700) * pace;
     const t = setTimeout(() => {
-      if (replay.i >= last) { setReplay(null); return; }
+      if (replay.i >= last) { stopReplay(); return; }
       lastOp.current = 'act';
       setReplay({ ...replay, i: replay.i + 1 });
     }, delay);
     return () => clearTimeout(t);
-  }, [replay, s.log, cpuSpeed, fxOn]);
+  }, [replay, s.log, cpuSpeed, fxOn, stopReplay]);
   const stepReplay = () => {
     if (!replay) return;
-    if (replay.i >= replay.r.frames.length - 1) { setReplay(null); return; }
+    if (replay.i >= replay.r.frames.length - 1) { stopReplay(); return; }
     lastOp.current = 'act';
     setReplay({ ...replay, i: replay.i + 1, playing: false });
   };
@@ -430,7 +428,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
     ? `Your ${s.phase === 'setup' ? 'corporation' : 'research'} is in. It applies when your turn comes round.` : null;
   const idle = online ? 'You are watching this game.' : 'Hands stay hidden until a player takes the device.';
   const log = useLog(view, viewer);
-  const status = statusOf(s, viewer, online, turnReady);
+  const status = statusOf(s, viewer, online, turnReady, shared);
 
   // settings and game controls: in the top bar on a desktop, in the menu on a phone
   const settings = (
@@ -473,6 +471,7 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
   };
 
   return (
+    <SharedDevice.Provider value={shared}>
     <FxContext.Provider value={fxOn}>
     <div className="game" data-fx={fxOn ? 'on' : 'off'}>
       {phone ? (choosingStart ? (
@@ -611,19 +610,21 @@ export function Game({ initial, onExit, online, saveId }: { initial: GameState; 
       <LogPanel s={view} viewer={viewer} log={log} dock={!phone} onReplay={replay ? undefined : startReplay} catchUp={replay ? 0 : catchUp} onDismissCatchUp={() => setMissed(null)} />
     </div>
     </FxContext.Provider>
+    </SharedDevice.Provider>
   );
 }
 
 // ---------------- turn order ----------------
 /** Who plays in what order this generation: the first player is marked, the one deciding is lit. */
 function TurnOrder({ s, viewer }: { s: GameState; viewer: number | null }) {
+  const { me: mine } = useWho(s, viewer);
   if (s.phase === 'setup' || s.phase === 'over') return null;
   const d = deciderOf(s);
   return (
     <ol className="turn-order" aria-label="Turn order this generation">
       {turnOrder(s).map((pid, i) => {
         const p = s.players[pid];
-        const me = pid === viewer && !p.cpu;
+        const me = mine(pid);
         return (
           <li key={pid} className={`${pid === d ? 'now' : ''} ${p.passed && s.phase === 'action' ? 'passed' : ''}`} style={{ ['--pc' as string]: p.color }}
             title={`${i === 0 ? 'Goes first this generation. ' : ''}${p.name}${p.passed && s.phase === 'action' ? ' (passed)' : ''}`}>

@@ -11,6 +11,7 @@ import { CardSheet, Everyone, Hand, Projects } from './Hand';
 import { BigMap, MapStage } from './MapStage';
 import { MatPage, Split } from './Mat';
 import { Pict } from './Pict';
+import { useWho } from '../who';
 import type { HeadProps, TableProps } from './types';
 import './phone.css';
 
@@ -39,6 +40,7 @@ export function PhoneHead({ gen, status, unread, openLog, next, menu }: HeadProp
 export function PhoneTable(t: TableProps) {
   const { s, view, viewer, draft, queue, spacePrompt } = t;
   const me = viewer !== null ? s.players[viewer] : null;
+  const { who } = useWho(view, viewer);
   const order = useMemo(() => seatOrder(view, viewer), [view, viewer]);
   const [panel, setPanel] = useState<Panel>('map');
   const [mode, setMode] = useState<'mat' | 'cards' | 'split'>('mat');
@@ -166,8 +168,8 @@ export function PhoneTable(t: TableProps) {
             return (
               <button key={pid} type="button" className={`pt-seat ${on ? 'on' : ''} ${out ? 'out' : ''} ${acting === pid ? 'acting' : ''}`} data-seat={pid} aria-pressed={on} style={{ ['--pc' as string]: p.color }}
                 onClick={() => { if (mode === 'split') { if (k) { at.current = k; setPage(k); } } else goPage(k); }}
-                aria-label={`${pid === viewer ? 'You' : p.name}, ${score(view, pid).total} points${first ? ', goes first' : ''}${acting === pid ? ', deciding now' : ''}${out ? ', passed' : ''}`}>
-                <i className="pt-dot">{first ? '1' : ''}</i><b>{pid === viewer ? 'You' : p.name}</b><span>{out ? 'passed' : order.length > 2 ? score(view, pid).total : `${score(view, pid).total} VP`}</span>
+                aria-label={`${who(pid)}, ${score(view, pid).total} points${first ? ', goes first' : ''}${acting === pid ? ', deciding now' : ''}${out ? ', passed' : ''}`}>
+                <i className="pt-dot">{first ? '1' : ''}</i><b>{who(pid)}</b><span>{out ? 'passed' : order.length > 2 ? score(view, pid).total : `${score(view, pid).total} VP`}</span>
               </button>
             );
           })}
