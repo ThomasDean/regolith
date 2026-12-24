@@ -53,7 +53,7 @@ for (let i = 0; i < Number(process.argv[4] ?? 500) && idle < 80; i++) {
       const at = x > 0 && y > 0 && x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null;
       return !!at && (el.contains(at) || at.contains(el)) && !/forfeit|leave the table|seats/i.test(el.textContent ?? '');
     });
-    const key = all.filter((el) => /confirm turn|place it here|play for|use action|go ahead|buy|keep|pass$|end turn|confirm|discard/i.test(el.textContent ?? ''));
+    const key = all.filter((el) => /confirm turn|place it here|remove it|claim it|play for|use action|go ahead|buy|keep|pass$|end turn|confirm|discard/i.test(el.textContent ?? ''));
     const el = r2 < 0.5 && key.length ? key[Math.floor(r * key.length)] : all[Math.floor(r * all.length)];
     if (!el) return null;
     const b = el.getBoundingClientRect();

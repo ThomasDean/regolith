@@ -1,6 +1,6 @@
 // Plays whole games on the phone table by tapping at random, at a few phone sizes, and fails on
 // page errors, sideways scrolling, or a table that stops answering.
-// Usage: node scripts/ui-phone.mjs <url> <outdir> [games] [taps]
+// Usage: node scripts/ui-phone.mjs <url> <outdir> [games] [taps] [first game: sets the size and expansions]
 import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://localhost:4173/regolith';
@@ -18,7 +18,15 @@ const TAPPABLE = [
   '.pt-tabs button', '.pt-seats button', '.pt-panel button:not([disabled])', '.pt-mats button:not([disabled])', '.start-view .card', '.start-bar button:not([disabled])', '.pt-notes button',
 ].join(',');
 
-for (let g = 0; g < games; g++) {
+/** The final scores are up, or a tap that was already on its way pressed "Back to menu" under them. */
+const finished = (p) => p.evaluate(() => {
+  if (document.querySelector('.scores')) return true;
+  if (document.querySelector('.pt, .start-view')) return false;
+  try { return JSON.parse(localStorage.getItem('regolith-save:index') ?? '[]').some((x) => x.over); } catch { return false; }
+});
+
+const first = Number(process.argv[6] ?? 0);
+for (let g = first; g < first + games; g++) {
   const [width, height] = SIZES[g % SIZES.length];
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const p = await ctx.newPage();
@@ -40,10 +48,10 @@ for (let g = 0; g < games; g++) {
   await p.locator('.pt-menu select').selectOption('120');
   await p.locator('.pt-sheet header .pt-icon-btn').click();
 
-  let done = 0, stuck = 0, lastState = '';
+  let done = 0, stuck = 0, lastState = '', since = 0;
   const seen = new Set();
   for (let i = 0; i < taps; i++) {
-    if (await p.locator('.scores').count()) break;
+    if (await finished(p)) break;
     const hit = await p.evaluate(({ sel, r, r2 }) => {
       const top = (el) => {
         const b = el.getBoundingClientRect();
@@ -56,7 +64,7 @@ for (let g = 0; g < games; g++) {
       const all = [...document.querySelectorAll(sel)].filter((el) => !/forfeit|leave the table|back to menu/i.test(el.textContent ?? '') && top(el));
       if (!all.length) return null;
       // half the time go for what moves the game on
-      const key = all.filter((el) => /confirm turn|place it here|play for|use action|go ahead|buy|keep|pass$|end turn|confirm|claim for|discard/i.test(el.textContent ?? ''));
+      const key = all.filter((el) => /confirm turn|place it here|remove it|claim it|play for|use action|go ahead|buy|keep|pass$|end turn|confirm|claim for|discard/i.test(el.textContent ?? ''));
       const el = r2 < 0.45 && key.length ? key[Math.floor(r * key.length)] : all[Math.floor(r * all.length)];
       const b = el.getBoundingClientRect();
       return { x: b.left + b.width / 2, y: b.top + b.height / 2, what: `${el.className?.baseVal ?? el.className}`.split(' ')[0], phase: document.querySelector('.pt')?.getAttribute('data-stage') ?? 'start' };
@@ -70,12 +78,16 @@ for (let g = 0; g < games; g++) {
     if (i % 60 === 0) {
       const w = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, scrollY, document.querySelector('.pt-body')?.scrollTop ?? 0]);
       if (w.some((x) => x > 0)) { errors.push(`the page moved: ${w} after ${hit.what}`); break; }
+      // whatever moves the game on must be on screen, not scrolled out of sight
+      const lost = await p.evaluate(() => [...document.querySelectorAll('.pt-big footer .btn, .pt-dock .pt-btn, .pt-tabs button, .pt-seats button')].filter((el) => { const b = el.getBoundingClientRect(); return b.height > 0 && (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.top < 0 || b.left < 0); }).map((el) => el.textContent));
+      if (lost.length) { errors.push(`off the screen: ${lost.join(', ')}`); await p.screenshot({ path: `${out}/phone-${g}-lost.png` }); break; }
       const st = await p.locator('.pt-gen, .scores').first().textContent().catch(() => '');
-      if (st !== lastState) lastState = st;
+      if (st !== lastState) { lastState = st; since = i; }
+      if (i - since > 900) { errors.push(`stalled in ${st} for ${i - since} taps`); break; }
     }
   }
   await p.screenshot({ path: `${out}/phone-${g}-end.png` });
-  const over = await p.locator('.scores').count();
+  const over = await finished(p);
   console.log(`${width}x${height}${g % 2 ? '' : ' all expansions'}: ${done} taps, ${lastState}, ${over ? 'finished' : 'not finished'}; tapped ${[...seen].join(' ')}`);
   if (errors.length) { bad++; console.log(`  ERRORS:\n  ${[...new Set(errors)].slice(0, 6).join('\n  ')}`); }
   await ctx.close();

@@ -91,13 +91,15 @@ html:has(.pt), body:has(.pt) { height: 100%; overflow: hidden; overscroll-behavi
 .pt-corner.temp, .pt-corner.ocean { left: 0; }
 .pt-corner.oxy, .pt-corner.venus { right: 0; align-items: flex-end; padding: 0 8px 0 0; }
 
-.pt-big { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: #120d11; padding-bottom: env(safe-area-inset-bottom); overflow-y: auto; }
+.pt-big { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: #120d11; padding-bottom: env(safe-area-inset-bottom); }
 .pt-big header { flex: none; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 8px 0 14px; }
 .pt-big header b { font-size: 19px; }
-.pt-big-map { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
+/* the map gives way first, so what a space pays and the button to choose it are always on screen */
+.pt-big-map { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; }
+.pt-big-map > .board-wrap > * { flex: none; }
 .pt-big.placing .hex-ring { fill: rgba(255, 214, 128, 0.42); stroke: #ffe6a8; stroke-width: 3; animation: none; }
 .pt-big.placing .hex:not(.pickable, .chosen) :is(.hex-bonus, .tile) { opacity: 0.6; }
-.pt .pt-big-map .board { display: block; width: 100%; height: auto; }
+.pt .pt-big-map .board { display: block; flex: 0 1 auto; width: 100%; height: auto; min-height: 210px; }
 .pt-big-map :is(.offworld, .owner-legend) { padding: 4px 8px; }
 .pt-big-map .offworld { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .pt .pt-big-map .offworld-space { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 11px 2px 5px; border-radius: 20px; background: #261c21; box-shadow: inset 0 0 0 1px #5a443d; opacity: 1; }
@@ -125,6 +127,9 @@ html:has(.pt), body:has(.pt) { height: 100%; overflow: hidden; overscroll-behavi
 .pt-seat > span { flex: none; font-size: 13px; color: #c0aea1; white-space: nowrap; }
 .pt-dot { flex: none; width: 15px; height: 15px; border-radius: 50%; background: var(--pc); display: grid; place-items: center; font: 700 11px/1 var(--display); color: #1a0f0c; }
 .pt-seat.out { opacity: 0.55; }
+.pt-seat.out { flex-wrap: wrap; align-content: center; gap: 0 6px; }
+.pt-seat.out > span { flex-basis: 100%; text-align: center; font-size: 12px; line-height: 1.1; }
+.pt-seat.out b { max-width: calc(100% - 22px); }
 @media (prefers-reduced-motion: no-preference) {
   .pt-seat.acting .pt-dot { animation: pt-beat 1.5s ease-in-out infinite; }
   @keyframes pt-beat { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--pc) 36%, transparent); } }
@@ -537,6 +542,7 @@ html:has(.pt), body:has(.pt) { height: 100%; overflow: hidden; overscroll-behavi
   .pt-tabs { height: 42px; }
   .pt-dock { min-height: 54px; padding: 3px 8px; }
   .pt-seat-tool { height: 38px; }
+  .pt-big.placing .owner-legend { display: none; }
 }
 
 /* ---------- things that float over the phone table ---------- */
