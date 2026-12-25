@@ -1,0 +1,13 @@
+.swimmers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+/* a lane is as wide as the water, so moving it by its own width carries the fish right across */
+.sw-lane { position: absolute; left: 0; width: 100%; animation: sw-leftward linear infinite; }
+.sw-lane.right { animation-name: sw-rightward; }
+.sw-lane img { display: block; height: auto; animation: sw-bob 4.5s ease-in-out infinite alternate; }
+.sw-lane.right img { scale: -1 1; }
+.sw-menu img { opacity: 0.85; }
+.sw-sea img { opacity: 0.28; }
+.sw-over img { opacity: 0.9; }
+@keyframes sw-leftward { from { transform: translateX(100%); } to { transform: translateX(-200px); } }
+@keyframes sw-rightward { from { transform: translateX(-200px); } to { transform: translateX(100%); } }
+@keyframes sw-bob { from { translate: 0 -5px; rotate: -2deg; } to { translate: 0 5px; rotate: 2deg; } }
+@media (prefers-reduced-motion: reduce) { .swimmers { display: none; } }

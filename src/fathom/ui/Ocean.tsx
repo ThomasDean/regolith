@@ -3,6 +3,7 @@ import { BAIT, fishDef, SITE_COLORS, SITE_NAMES, ZONE_NAMES } from '../engine/ca
 import { BOTTOM_BONUS, MID_BONUS, top, TOP_BONUS, TWI_BONUS } from '../engine/game';
 import { COLS, ROWS, slotOf, zoneOfRow, type Effect, type FPlayer, type Zone } from '../engine/types';
 import { FishArt, fishScale } from './FishArt';
+import { Swimmers } from './Swimmers';
 import { Egg, EffectIcon, Fry, School, ZoneMark } from './FishCard';
 
 const ZONE_BONUS: Record<Zone, Effect[]> = { sun: TOP_BONUS, twi: TWI_BONUS, mid: MID_BONUS };
@@ -25,6 +26,7 @@ export function Ocean({ p, selectable, selected, onPick, onInspect, onDive, fres
   const has = (col: number, z: Zone) => ZONE_ROWS[z].some((r) => top(p.ocean[slotOf(r, col)]));
   return (
     <div className="ocean" style={{ ['--pc' as string]: p.color }}>
+      <Swimmers school="sea" />
       <div className="ocean-grid" role="grid" aria-label={`${p.name}'s ocean`}>
         <div className="og-corner" />
         {Array.from({ length: COLS }, (_, c) => (

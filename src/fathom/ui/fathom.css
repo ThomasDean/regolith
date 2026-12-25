@@ -223,7 +223,7 @@
 .fm-table-wrap { overflow-x: auto; }
 .fm-table-wrap th { white-space: nowrap; }
 .fm-final td b { font-family: var(--display); font-size: 1.2rem; color: var(--gold); }
-.fm-over-art { height: clamp(110px, 24vw, 220px); margin: 0 0 12px; border-radius: 14px; background: url('/art/fathom/menu.webp') 50% 72% / cover, #17809a; }
+.fm-over-art { position: relative; height: clamp(110px, 24vw, 220px); margin: 0 0 12px; border-radius: 14px; background: url('/art/fathom/menu.webp') 50% 72% / cover, #17809a; }
 @media (max-width: 560px) {
   .fm-table-wrap:has(.fm-final) { overflow: visible; }
   .fm-final { table-layout: fixed; width: 100%; }
@@ -431,3 +431,6 @@
   .recap-goal b { font-size: 1.25rem; }
 }
 .fathom .dialog:has(.fm-inspect), .dialog:has(.fm-inspect) { width: min(780px, 100%); }
+
+/* the grid sits above the fish */
+.ocean-grid { position: relative; }

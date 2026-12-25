@@ -16,6 +16,7 @@ import { NextGameButton } from '../../shell/NextGame';
 import { ForfeitDialog, forfeitText } from '../../shell/Forfeit';
 import { Dialog } from '../../ui/Dialog';
 import { PLAYER_COLORS, PLAYER_COLOR_NAMES } from '../../ui/format';
+import { Swimmers } from './Swimmers';
 import { FishCard, Egg, Fry, School, CardGlyph, EatGlyph, EndGlyph } from './FishCard';
 import { Ocean } from './Ocean';
 import type { SeatRow } from '../online/protocol';
@@ -97,7 +98,7 @@ function Menu() {
   };
   return (
     <div className="fathom fm-menu">
-      <div className="fm-menu-art" aria-hidden="true" />
+      <div className="fm-menu-art" aria-hidden="true"><Swimmers school="menu" /></div>
       <div className="fm-panel">
         <p className="hub-back"><button type="button" className="linkish" onClick={() => navigate('/')}>← All games</button></p>
         <h1>Fathom</h1>
@@ -733,7 +734,7 @@ function GameOver({ s, onClose }: { s: FState; onClose: () => void }) {
         <button type="button" className="btn" onClick={() => navigate('/fathom')}>Back to Fathom</button>
       </>
     )}>
-      <div className="fm-over-art" aria-hidden="true" />
+      <div className="fm-over-art" aria-hidden="true"><Swimmers school="over" /></div>
       <p>{s.endedBy === 'forfeit' ? `The game ended early in tide ${s.tide} after players forfeited.` : `After ${TIDES} tides,`} {w.name} finishes with {rows[0].sc.total} points.</p>
       <div className="fm-table-wrap">
         <table className="scores fm-final">

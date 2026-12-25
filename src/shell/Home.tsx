@@ -7,6 +7,7 @@ import { GAME_INFO, GAME_LIST, type GameId } from './gameInfo';
 import { navigate } from './route';
 import { regolithSaves } from '../ui/saves';
 import { fathomSaves } from '../fathom/saves';
+import { Swimmers } from '../fathom/ui/Swimmers';
 
 const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60000);
@@ -117,5 +118,24 @@ export function MiniMark({ id }: { id: GameId }) {
 }
 
 function TileArt({ id }: { id: GameId }) {
-  return <img src={`${import.meta.env.BASE_URL}art/${id === 'regolith' ? 'hero-barren' : 'fathom/menu'}.webp`} alt="" className="tile-art tile-photo" />;
+  return (
+    <span className="tile-scene">
+      <img src={`${import.meta.env.BASE_URL}art/${id === 'regolith' ? 'hero-barren' : 'fathom/menu'}.webp`} alt="" className="tile-art tile-photo" />
+      {id === 'fathom' ? <Swimmers school="over" /> : <Flyby />}
+    </span>
+  );
+}
+
+/** Regolith's picture: a small rocket crossing the sky now and then, over blowing dust. */
+function Flyby() {
+  return (
+    <span className="flyby" aria-hidden="true">
+      <i className="flyby-dust" />
+      <svg className="flyby-rocket" viewBox="0 0 60 16" width="48" height="13">
+        <path d="M0 8 26 5.5v5Z" fill="#ffe2a0" opacity="0.8" />
+        <path d="M24 4h22c7 0 12 2.5 14 4-2 1.5-7 4-14 4H24Z" fill="#d8c3b4" />
+        <path d="M24 4 18 0h12l6 4ZM24 12l-6 4h12l6-4Z" fill="#6d3a30" />
+      </svg>
+    </span>
+  );
 }
