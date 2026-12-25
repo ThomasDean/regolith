@@ -3,6 +3,8 @@
 // fathom-edge.ts for Fathom) adds its own referee and store.
 import { HttpError, type Notice } from '../src/shell/referee';
 import type { PushKeyReply, PushKeyRequest } from '../src/online/protocol';
+import type { InviteRequest } from '../src/shell/invites';
+import { sendInvite } from './invite';
 import { sendPush, type Vapid } from './push';
 
 declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Response | Promise<Response>): void };
@@ -73,7 +75,7 @@ export async function userId(req: Request): Promise<string> {
   return user.id;
 }
 
-/** Answers POSTs: `push-key` here, everything else through the game's referee. */
+/** Answers POSTs: `push-key` and `invite` here (the same for every game), everything else through the game's referee. */
 export function serve(handle: (body: unknown, uid: string) => Promise<unknown>) {
   Deno.serve(async (req) => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -82,6 +84,7 @@ export function serve(handle: (body: unknown, uid: string) => Promise<unknown>) 
       const uid = await userId(req);
       const body = (await req.json()) as { op?: string } | PushKeyRequest;
       if (body && body.op === 'push-key') return json({ key: VAPID?.publicKey ?? null } satisfies PushKeyReply);
+      if (body && body.op === 'invite') return json(await sendInvite(body as InviteRequest, uid, { rpc, ...(VAPID ? { notify } : {}) }));
       return json(await handle(body, uid));
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);

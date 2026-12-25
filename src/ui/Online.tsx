@@ -16,6 +16,7 @@ import { EXPANSION_LABEL } from './format';
 import { Game, type OnlineLink } from './Game';
 import { refreshBadge } from '../pwa';
 import { cleanName, isYou, NAME_MAX, nameYou, nameYouSeats, rememberName, useNameField } from '../shell/playerName';
+import { InvitePlayers } from '../shell/InvitePanels';
 import { PushToggle } from '../shell/PushToggle';
 import { LEVEL_LABEL, PLAYER_COLORS } from './format';
 
@@ -193,6 +194,7 @@ function Lobby({ row, uid, onExit }: { row: RoomRow; uid: string; onExit: () => 
           <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
           <button type="button" className="btn small" onClick={copy}>{copied ? 'Copied' : 'Copy invite link'}</button>
         </div>
+        {host && <InvitePlayers game="regolith" room={row} />}
 
         <h2>Seats</h2>
         <ol className="online-seats">
@@ -234,7 +236,7 @@ function Lobby({ row, uid, onExit }: { row: RoomRow; uid: string; onExit: () => 
           <button type="button" className="btn ghost" disabled={busy} onClick={leave}>{host ? 'Close game' : 'Leave'}</button>
           <button type="button" className="btn ghost" onClick={onExit}>Menu</button>
         </div>
-        {host && open > 0 && <p className="muted">Send the code or link to your friends, or switch empty seats to CPUs.</p>}
+        {host && open > 0 && <p className="muted">Invite friends above, send them the code or link, or switch empty seats to CPUs.</p>}
         {err && <p className="warn" role="alert">{err}</p>}
       </div>
     </div>
