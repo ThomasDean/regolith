@@ -6,6 +6,7 @@ import { BOTTOM_BONUS, endAbility, MID_BONUS, top, TOP_BONUS, TWI_BONUS } from '
 import { effectText } from '../../engine/text';
 import { COLS, colOf, ROWS, rowOf, SLOTS, slotOf, zoneOfRow, type Effect, type FPlayer, type Zone } from '../../engine/types';
 import { FishArt, fishScale, Painted } from '../FishArt';
+import { Swimmers } from '../Swimmers';
 import { Ico } from './Ico';
 import { GAIN_ORDER, planDive, type DivePlan, type Gain } from './story';
 
@@ -89,7 +90,7 @@ export const Sea = memo(function Sea({ p, name, deco, mode, path, onSlot }: SeaP
   const plan = mode === 'dive' && path !== null ? planDive(p, path) : null;
   return (
     <div className="fp-sea" data-mode={mode ?? undefined} role="group" aria-label={`${name}: ocean`}>
-      <div className="fp-water" aria-hidden="true" />
+      <div className="fp-water" aria-hidden="true"><Swimmers school="sea" /></div>
       {(['sun', 'twi', 'mid'] as Zone[]).map((z) => <span key={z} className={`fp-zone ${z}`} aria-hidden="true">{ZONE_NAMES[z]}</span>)}
       <div className="fp-slots">
         {Array.from({ length: COLS }, (_, c) => <i key={c} className={`fp-line ${path === c ? 'traced' : ''}`} style={{ gridArea: `1 / ${c + 1} / -1` }} aria-hidden="true" />)}

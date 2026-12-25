@@ -28,6 +28,14 @@
 .tile-art { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; transition: transform 0.4s ease; }
 .tile-photo { object-fit: cover; object-position: 62% 55%; }
 .tile-hit:hover .tile-art { transform: scale(1.03); }
+.tile-scene { display: block; position: relative; overflow: hidden; }
+.flyby { position: absolute; inset: 0; pointer-events: none; }
+.flyby-rocket { position: absolute; left: -60px; top: 30%; animation: flyby 14s linear infinite; }
+.flyby-dust { position: absolute; inset: 45% -60% 0; opacity: 0.35; background: radial-gradient(40% 30% at 30% 60%, #ffc79a, transparent 70%), radial-gradient(30% 22% at 70% 75%, #ffb07a, transparent 70%); animation: dust 11s ease-in-out infinite alternate; }
+/* crosses in the first part of the loop, then stays off the picture for a while */
+@keyframes flyby { 0% { transform: translate(0, 0) rotate(-9deg); } 55%, 100% { transform: translate(min(1100px, 110vw), -90px) rotate(-9deg); } }
+@keyframes dust { from { transform: translateX(-18%); } to { transform: translateX(18%); } }
+@media (prefers-reduced-motion: reduce) { .flyby { display: none; } }
 .tile-body { padding: 14px 16px 16px; display: grid; gap: 6px; align-content: start; }
 .tile-body h3 { font-size: 1.5rem; }
 .tile-body p { margin: 0; }
