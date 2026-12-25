@@ -10,3 +10,15 @@ entrypoint = "./functions/regolith-play/index.js"
 [functions.fathom-play]
 verify_jwt = false
 entrypoint = "./functions/fathom-play/index.js"
+
+[functions.leadlight-play]
+verify_jwt = false
+entrypoint = "./functions/leadlight-play/index.js"
+
+[functions.hedgerow-play]
+verify_jwt = false
+entrypoint = "./functions/hedgerow-play/index.js"
+
+[functions.causeway-play]
+verify_jwt = false
+entrypoint = "./functions/causeway-play/index.js"

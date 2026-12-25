@@ -1,13 +1,14 @@
-# Board games: Regolith and Fathom
+# Board games
 
 The site is a small hub of board games. `/` is the game picker with **Your games**: every game you have going, online games waiting on you first, then games saved on this device. Each game has its own path:
 
 - **`/regolith`** — Terraforming Mars (below).
 - **`/fathom`** — Fathom, a game that plays like Finspan, hotseat or online (see [Fathom](#fathom)).
+- **`/leadlight`**, **`/hedgerow`** and **`/causeway`** — three original games on a shared kit, hotseat or online (see [The kit games](#the-kit-games)).
 
 In any game, **Next game** in the top bar jumps to the next game waiting on you (online games before hotseat ones, longest-waiting first). In an online game it also pops up as soon as your move is in. **Forfeit** gives up a game: a Normal CPU plays your seat out so the others can finish, you rank last, and the game ends at once if only one player, or no human, is left. Online, a forfeited seat can't be handed back, and the game drops off your list.
 
-Hotseat games are saved in the browser, any number at once (older single saves are moved over automatically). Old links (`/?join=CODE`, `/?room=ID`) still work: they forward to `/regolith`. Vercel and Netlify serve `index.html` for every path (`vercel.json`, `netlify.toml`), and the service worker keeps the hub and both games' paths available offline.
+Hotseat games are saved in the browser, any number at once (older single saves are moved over automatically). Old links (`/?join=CODE`, `/?room=ID`) still work: they forward to `/regolith`. Vercel and Netlify serve `index.html` for every path (`vercel.json`, `netlify.toml`), and the service worker keeps the hub and every game's path available offline.
 
 # Regolith
 
@@ -340,3 +341,38 @@ Setting it up (once):
 **CPUs** try every action on a copy of the game, answer their own follow-up choices the same way, and score the result: points now, plus what each site would yield on the dives still to come, plus the best few cards in hand, fry one short of a school and progress on the tide goals. Easy is noisy and sometimes random; Hard also looks one of its own turns ahead and watches the leader. In 16 two-player games Hard beat Normal 11–5 (148.8 vs 135.0 average); a decision takes about 15 ms.
 
 Tests: `tests/fathom.test.ts` (rules, random full games, CPU games, forfeit), `tests/fathom-phone.test.ts` (the phone table's previews and move stories against the engine), `tests/fathom-online.test.ts` (the referee: whole games from players' views, privacy, seats, forfeit, notices), the Fathom section of `tests/sql.test.ts`, `node scripts/fathom-edge-smoke.mjs` (the built bundle) and `node scripts/fathom-online-sim-check.mjs` (the online screens in a browser, against the dev server). `npx tsx scripts/fathom-sim.ts easy,normal,hard 10 [variable]` plays CPU games; `node scripts/hub-check.mjs http://localhost:4173 <outdir>` clicks through the hub, a Fathom game, next game and forfeit in a browser.
+
+# The kit games
+
+Leadlight, Hedgerow and Causeway are original games: their names, rules, cards, numbers, maps and pictures were made for this site. Each is for 2–4 players, hotseat or online, with Easy, Normal and Hard CPUs, and designed for a phone held upright. Full rules, numbers and design notes are in `docs/games/`; the illustrated rules are in each game's menu.
+
+- **Leadlight** (glass drafting and patterns): take all of one colour from a kiln, glaze panes in a 19-pane rose window, and score the joints where three panes meet: three alike make an ember, three different a prism. Groups of a colour and public commissions score too. Five firings.
+- **Hedgerow** (bird engine building): lure 60 real species into your hedge, then call dawn, day or dusk to set that hour's birds singing. Birds linked to food and company they like sing twice and see the winter through. Four seasons.
+- **Causeway** (rail and ferry routes): Texas, from real geography with a route network of our own. Gather cards from wagons, build links in matching suits, race for public mailbags and finish private charters. Weather is optional.
+
+## How the kit works
+
+`src/kit/` holds everything the three share; a game adds only its rules and its table.
+
+- `engine.ts` is the contract every game keeps (create, apply, decider, legal, cpu, forfeit, view, standings, reveals), plus seeded chance. `tests/kit.test.ts` holds every game to it.
+- `referee.ts`, `protocol.ts` and `client.ts` are online play for any game that keeps the contract; `server/kit-edge.ts` wraps the referee as an Edge Function.
+- `games.ts` and `labels.ts` are what the hub knows about each game; they pull in no rules.
+- `ui/` is the frame: menu, lobby, online room, top bar, undo, CPU pacing, passing the device, sheets, final scores and small animation helpers. A game supplies a `GameUi` (`ui/types.ts`).
+
+To add a game: `src/<game>/engine` and `src/<game>/ui`, a label in `labels.ts`, an entry in `games.ts`, `gameInfo.ts`, `Home.tsx` (pictures) and `Root.tsx`, its path in `public/sw.js`, `server/<game>-edge.ts`, `scripts/build-edge.mjs`, `supabase/config.toml` and the deploy workflow, and a copy of the kit migration with its name.
+
+## Setting up online play (once)
+
+1. Apply `supabase/migrations/20261225000000_kit_games_online.sql` to the Breakthrough Music dev project, after the Regolith and Fathom ones. It makes one schema per game, all alike, and the app badge then counts every game.
+2. **Settings → Data API → Exposed schemas:** add `leadlight`, `hedgerow` and `causeway`.
+3. Deploy: `npm run deploy:edge`, or the GitHub workflow on the next push to `main`. Do step 1 first.
+
+Until then the menus still work and hotseat play is unaffected; hosting a game says online play isn't set up yet. Try it without Supabase at `/leadlight#online-sim` (or either other game) on the dev server.
+
+## Checking and tuning
+
+- `npx vitest run` covers rules, contract, referee, screens' helpers, CPU levels and the database.
+- `node scripts/<game>-phone.mjs <url> <outdir>` plays whole games by touch and fails on any error, stall, page scroll, or control that's off screen or too small.
+- `node scripts/kit-edge-smoke.mjs` plays a game through each built Edge Function.
+- `scripts/leadlight-sim.ts`, `hedgerow-sim.ts` and `causeway-sim.ts` play CPU games and print the balance. Hedgerow's Hard judges positions with weights learned from its own games: rerun `scripts/hedgerow-fit.ts` and `hedgerow-fit.py` after changing its numbers.
+- Pictures are generated: `python3 art/leadlight/build.py`, `node art/hedgerow/build.mjs all`, `python3 art/causeway/build.py`. After changing any that have shipped, bump `ART` in `public/sw.js`.

@@ -27,6 +27,8 @@
 .tile-hit:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .tile-art { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; transition: transform 0.4s ease; }
 .tile-photo { object-fit: cover; object-position: 62% 55%; }
+.tile-wide { object-fit: cover; object-position: 50% 40%; }
+.kit-mark { border-radius: 8px; object-fit: cover; }
 .tile-hit:hover .tile-art { transform: scale(1.03); }
 .tile-scene { display: block; position: relative; overflow: hidden; }
 .flyby { position: absolute; inset: 0; pointer-events: none; }
@@ -41,6 +43,9 @@
 .tile-body p { margin: 0; }
 .tile-kind { color: var(--dust); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .tile-fathom .tile-kind { color: #7fd1c7; }
+.tile-leadlight .tile-kind { color: #f0b04a; }
+.tile-hedgerow .tile-kind { color: #a9cf7f; }
+.tile-causeway .tile-kind { color: #f0a27a; }
 .tile-meta { font-size: 0.85rem; }
 .tile-body .btn { justify-self: start; margin-top: 6px; }
 

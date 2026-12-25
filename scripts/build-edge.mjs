@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 const FUNCTIONS = [
   { entry: 'server/edge.ts', out: 'supabase/functions/regolith-play/index.js' },
   { entry: 'server/fathom-edge.ts', out: 'supabase/functions/fathom-play/index.js' },
+  ...['leadlight', 'hedgerow', 'causeway'].map((g) => ({ entry: `server/${g}-edge.ts`, out: `supabase/functions/${g}-play/index.js` })),
 ];
 
 for (const f of FUNCTIONS) {

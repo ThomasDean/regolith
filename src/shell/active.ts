@@ -8,6 +8,7 @@ import { fathomRooms } from '../fathom/online/client';
 import { mySeat, roomWaitsOn, type BaseRoom } from './rooms';
 import { SAVES_EVENT, type LocalStore } from './localSaves';
 import { GAME_INFO, type GameId } from './gameInfo';
+import { isKitGame, KIT_GAMES, KIT_LIST } from '../kit/games';
 
 export interface ActiveGame {
   /** unique across games, e.g. `regolith:room:<id>` */
@@ -26,7 +27,10 @@ export interface ActiveGame {
 const LOCAL: { game: GameId; store: LocalStore<unknown> }[] = [
   { game: 'regolith', store: regolithSaves as LocalStore<unknown> },
   { game: 'fathom', store: fathomSaves as LocalStore<unknown> },
+  ...KIT_LIST.map((g) => ({ game: g.id, store: g.saves as LocalStore<unknown> })),
 ];
+/** The store a game's saves on this device live in. */
+export const localStoreOf = (game: GameId) => LOCAL.find((x) => x.game === game)!.store;
 
 export function localActive(): ActiveGame[] {
   migrateLegacySave();
@@ -38,8 +42,10 @@ export function localActive(): ActiveGame[] {
 
 export { mySeat, roomWaitsOn };
 
-/** An online room of either game, tagged with its game. */
-export type AnyRoom = BaseRoom & { game: GameId; generation?: number | null; tide?: number | null };
+/** An online room of any game, tagged with its game. */
+export type AnyRoom = BaseRoom & { game: GameId; generation?: number | null; tide?: number | null; round?: number | null };
+
+const progress = (r: AnyRoom): string => (isKitGame(r.game) ? KIT_GAMES[r.game].roundLabel(r.round ?? 1) : r.game === 'fathom' ? `Tide ${r.tide ?? 1} of 4` : `Generation ${r.generation ?? 1}`);
 
 export function onlineActive(rooms: AnyRoom[], uid: string): ActiveGame[] {
   return rooms.filter((r) => {
@@ -50,7 +56,7 @@ export function onlineActive(rooms: AnyRoom[], uid: string): ActiveGame[] {
     return i >= 0 || r.host === uid;
   }).map((r) => ({
     key: `${r.game}:room:${r.id}`, game: r.game, kind: 'online' as const, href: `${GAME_INFO[r.game].path}?room=${r.id}`,
-    title: r.status === 'lobby' ? `Lobby ${r.code}` : r.game === 'fathom' ? `Tide ${r.tide ?? 1} of 4 · online` : `Generation ${r.generation ?? 1} · online`,
+    title: r.status === 'lobby' ? `Lobby ${r.code}` : `${progress(r)} · online`,
     players: r.seats.map((x) => x.name || 'open seat').join(', '),
     yourMove: roomWaitsOn(r, uid), lobby: r.status === 'lobby', updated: new Date(r.updated_at).getTime(),
   }));
@@ -58,11 +64,12 @@ export function onlineActive(rooms: AnyRoom[], uid: string): ActiveGame[] {
 
 /** Every online room you're in, across games. A game whose server isn't set up yet just adds nothing. */
 export async function allRooms(): Promise<AnyRoom[]> {
-  const [a, b] = await Promise.all([
-    myRooms().then((xs) => xs.map((r) => ({ ...r, game: 'regolith' as const })), () => [] as AnyRoom[]),
-    fathomRooms.myRooms().then((xs) => xs.map((r) => ({ ...r, game: 'fathom' as const })), () => [] as AnyRoom[]),
-  ]);
-  return [...a, ...b];
+  const from = (game: GameId, rooms: Promise<BaseRoom[]>) => rooms.then((xs) => xs.map((r) => ({ ...r, game }) as AnyRoom), () => [] as AnyRoom[]);
+  return (await Promise.all([
+    from('regolith', myRooms()),
+    from('fathom', fathomRooms.myRooms()),
+    ...KIT_LIST.map((g) => from(g.id, g.rooms.myRooms())),
+  ])).flat();
 }
 
 /**

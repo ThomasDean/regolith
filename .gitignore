@@ -33,3 +33,6 @@ supabase/.temp/
 # local agent worktrees
 .claude/worktrees/
 __pycache__/
+supabase/functions/leadlight-play/index.js
+supabase/functions/hedgerow-play/index.js
+supabase/functions/causeway-play/index.js

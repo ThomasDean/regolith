@@ -1,0 +1,90 @@
+/* Hedgerow's palette and the motion of its pictures. Everything is scoped under .hedgerow. */
+.hedgerow, .kg.hedgerow {
+  /* the kit's frame, as a field sketchbook: warm paper, brown-black ink, hedge green for doing things */
+  --k-bg: #e6d9bc;        /* the desk: page behind everything */
+  --k-panel: #f5ead2;     /* a leaf of paper: bars, sheets */
+  --k-raise: #fffaf0;     /* a card or button laid on the paper */
+  --k-line: #b39f7c;      /* ruled lines and quiet borders (3:1 on paper needs --k-muted) */
+  --k-text: #2a1d1c;      /* ink: 13:1 on paper */
+  --k-muted: #64503f;     /* pencil: 6:1 on paper */
+  --k-accent: #2f5c3f;    /* hedge green: the one action colour */
+  --k-on-accent: #fffaf0;
+  --k-warn: #97301f;      /* haw red: 6:1 on paper */
+  --k-round: 12px;
+  --k-display: 'Iowan Old Style', 'Palatino Nova', Palatino, 'Book Antiqua', Georgia, serif;
+  --focus: #1d5fa8;
+
+  /* gouache, for anything drawn */
+  --h-ink: #2a1d1c;
+  --h-paper: #f3e8d0;
+  --h-berry: #cc392c; --h-seed: #e0a838; --h-grub: #9fbf5a;
+  --h-dawn: #e59a88; --h-day: #a9cbd6; --h-dusk: #8a5a72;
+  --h-gossamer: #fff3c4;  /* a lit link */
+  --h-singer: #a8483a; --h-finch: #94691a; --h-climber: #4a6f34; --h-strider: #46587a; --h-hunter: #6a3a5c;
+}
+.hedgerow .h-icon { flex: none; display: inline-block; vertical-align: -0.24em; overflow: visible; }
+
+/* ---------- birds ---------- */
+.hedgerow .h-bird, .hedgerow .h-back { position: relative; display: block; width: 100%; aspect-ratio: 5 / 6; overflow: hidden; border-radius: inherit; background: var(--h-paper); }
+.hedgerow .h-bird[data-hour='dawn'] { background: linear-gradient(#dba79c, #f4dcb8); }
+.hedgerow .h-bird[data-hour='day'] { background: linear-gradient(#a3c7d3, #dfe4c4); }
+.hedgerow .h-bird[data-hour='dusk'] { background: linear-gradient(#7d5470, #e2a266); }
+.hedgerow .h-bird-mark.h-icon { position: absolute; inset: 0; margin: auto; opacity: 0.5; }
+.hedgerow .h-bird img, .hedgerow .h-back img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+.hedgerow .h-paint { object-position: 50% calc(var(--y) * 100%); transition: opacity 0.7s ease-in; }
+/* close-up: as large as fits the whole bird, never showing the paper's margin, shifted to keep the head in view */
+.hedgerow .h-bird[data-size='small'] { container-type: size; }
+.hedgerow .h-bird[data-size='small'] .h-paint {
+  --cover: max(104cqw, 86.7cqh); --iw: clamp(var(--cover), min(calc(95cqw / var(--w)), calc(79cqh / var(--h))), calc(var(--cover) * 1.7));
+  inset: auto; width: var(--iw); height: calc(var(--iw) * 1.2); max-width: none;
+  left: clamp(calc(100cqw - var(--iw) * 0.98), clamp(calc(5cqw - var(--b) * var(--iw)), calc(50cqw - var(--x) * var(--iw)), calc(95cqw - var(--b) * var(--iw))), calc(var(--iw) * -0.02));
+  top: clamp(calc(100cqh - var(--iw) * 1.18), max(calc(50cqh - var(--y) * var(--iw) * 1.2), calc(var(--iw) * 0.14 - var(--c) * var(--iw) * 1.2)), calc(var(--iw) * -0.02));
+}
+/* flown: the colour lifts off to the south and leaves a pencil ghost on the frosty perch */
+.hedgerow .h-perch { animation: h-in 0.7s ease-out; }
+.hedgerow .h-bird[data-away] .h-paint { opacity: 0.17; filter: grayscale(1) contrast(1.35); mix-blend-mode: multiply; }
+
+/* ---------- plants and hedge: cross-fades ---------- */
+.hedgerow .h-plant { position: relative; display: block; width: 100%; aspect-ratio: 1; pointer-events: none; }
+.hedgerow .h-plant img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.hedgerow .h-scene { position: relative; overflow: hidden; background: #7d9468; }
+.hedgerow .h-scene[data-hour='dawn'] { background: #b39a80; }
+.hedgerow .h-scene[data-hour='dusk'] { background: #6b4a56; }
+.hedgerow .h-scene-art { position: absolute; inset: 0; pointer-events: none; container-type: size; }
+.hedgerow .h-scene-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+@container (min-aspect-ratio: 6 / 5) { .hedgerow .h-scene-art img { object-fit: fill; } } /* wide tables: keep sky and bank in view */
+.hedgerow .h-in { animation: h-in 0.9s ease-in-out; }
+.hedgerow .h-out { opacity: 0; animation: h-out 0.7s ease-in-out 0.45s backwards; }
+.hedgerow .h-stay { opacity: 1; }
+.hedgerow .h-light, .hedgerow .h-shade { position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease-in-out; }
+.hedgerow .h-light.dawn { background: linear-gradient(168deg, rgb(255 196 156 / 0.32), rgb(226 150 134 / 0.16) 45%, rgb(110 80 110 / 0.2)); }
+.hedgerow .h-light.dusk { background: linear-gradient(192deg, rgb(255 166 88 / 0.3), rgb(150 66 78 / 0.17) 50%, rgb(50 28 66 / 0.4)); }
+.hedgerow .h-scene[data-hour='dawn'] .h-light.dawn, .hedgerow .h-scene[data-hour='dusk'] .h-light.dusk { opacity: 1; }
+.hedgerow .h-shade { background: linear-gradient(transparent 6%, #1c1a1e 26%, #1c1a1e 78%, transparent 96%); }
+
+/* ---------- threads ---------- */
+.hedgerow .h-thread { position: absolute; z-index: 3; height: 24px; transform-origin: 0 50%; pointer-events: none; }
+.hedgerow .h-thread svg { display: block; overflow: visible; transform-origin: 0 50%; }
+.hedgerow .h-thread path, .hedgerow .h-thread circle { vector-effect: non-scaling-stroke; }
+.hedgerow .h-thread .glow, .hedgerow .h-thread .dark, .hedgerow .h-thread .silk { fill: none; stroke-linecap: round; }
+.hedgerow .h-thread .glow { stroke: var(--h-gossamer); stroke-width: 7; opacity: 0.3; }
+.hedgerow .h-thread .dark { stroke: var(--h-ink); stroke-width: 2.8; opacity: 0.5; }
+.hedgerow .h-thread .silk { stroke: var(--h-gossamer); stroke-width: 1.5; }
+.hedgerow .h-thread .beads { fill: #ffe08a; stroke: var(--h-ink); stroke-width: 1.2; }
+.hedgerow .h-thread.ghost { opacity: 0.75; }
+.hedgerow .h-thread.ghost .silk { stroke-dasharray: 3 6; }
+.hedgerow .h-thread.ghost .glow, .hedgerow .h-thread.ghost .beads { opacity: 0.4; }
+.hedgerow .h-thread.draw svg { animation: h-spin 0.45s cubic-bezier(0.3, 0.7, 0.3, 1) var(--h-wait, 0ms) backwards; }
+.hedgerow .h-thread.draw .beads { animation: h-in 0.3s ease-out calc(var(--h-wait, 0ms) + 0.38s) backwards; }
+
+.hedgerow .h-tally.spent { opacity: 0.5; }
+.hedgerow .h-menu { display: block; background: linear-gradient(#473e68, #a35f66 45%, #e8a05e 62%, #5a3a40); }
+.hedgerow .h-menu img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+@keyframes h-in { from { opacity: 0; } }
+@keyframes h-out { from { opacity: 1; } }
+@keyframes h-spin { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .hedgerow .h-in, .hedgerow .h-out, .hedgerow .h-perch, .hedgerow .h-thread.draw svg, .hedgerow .h-thread.draw .beads { animation: none; }
+  .hedgerow .h-paint, .hedgerow .h-light, .hedgerow .h-shade { transition: none; }
+}

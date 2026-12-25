@@ -1,4 +1,4 @@
-# Redeploys the online referees (Supabase Edge Functions "regolith-play" and "fathom-play") whenever the rules
+# Redeploys the online referees (one Supabase Edge Function per game) whenever the rules
 # engine or the referee changes on main, so online games always run the same rules as the site.
 # Needs one repository secret, SUPABASE_ACCESS_TOKEN (supabase.com → Account → Access Tokens).
 # Without it the job skips itself.
@@ -12,6 +12,10 @@ on:
       - 'src/fathom/engine/**'
       - 'src/fathom/online/**'
       - 'src/shell/referee.ts'
+      - 'src/kit/*.ts'
+      - 'src/leadlight/engine/**'
+      - 'src/hedgerow/engine/**'
+      - 'src/causeway/engine/**'
       - 'server/**'
       - 'scripts/build-edge.mjs'
       - 'supabase/config.toml'
@@ -36,7 +40,7 @@ jobs:
       - if: env.SUPABASE_ACCESS_TOKEN != ''
         run: npm ci
       - if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: npx vitest run tests/online.test.ts tests/push.test.ts tests/fathom-online.test.ts && npm run build:edge && node scripts/edge-smoke.mjs && node scripts/edge-push-smoke.mjs && node scripts/fathom-edge-smoke.mjs
+        run: npx vitest run tests/online.test.ts tests/push.test.ts tests/fathom-online.test.ts tests/kit.test.ts && npm run build:edge && node scripts/edge-smoke.mjs && node scripts/edge-push-smoke.mjs && node scripts/fathom-edge-smoke.mjs && node scripts/kit-edge-smoke.mjs
       - uses: supabase/setup-cli@v1
         if: env.SUPABASE_ACCESS_TOKEN != ''
         with: { version: latest }
@@ -45,3 +49,4 @@ jobs:
         run: |
           supabase functions deploy regolith-play --project-ref "$PROJECT_REF" --no-verify-jwt --yes
           supabase functions deploy fathom-play --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          for g in leadlight hedgerow causeway; do supabase functions deploy "$g-play" --project-ref "$PROJECT_REF" --no-verify-jwt --yes; done
