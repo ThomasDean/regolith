@@ -2,22 +2,19 @@
 import { FISH, SITE_NAMES, SITE_COLORS, TAG_NAMES, ZONE_NAMES } from '../engine/cards';
 import { costText, effectText, endText } from '../engine/text';
 import type { Effect, Zone } from '../engine/types';
-import { FishArt } from './FishArt';
+import { FishArt, homeWater, Painted } from './FishArt';
 
-export function Egg({ size = 12 }: { size?: number }) {
-  return <svg width={size} height={size * 1.2} viewBox="0 0 10 12" className="glyph egg" aria-hidden="true"><ellipse cx="5" cy="6.5" rx="4.2" ry="5.2" fill="#fff4d6" stroke="#b58a3c" strokeWidth="0.9" /></svg>;
-}
-export function Fry({ size = 12 }: { size?: number }) {
-  return <svg width={size * 1.4} height={size} viewBox="0 0 14 10" className="glyph fry" aria-hidden="true"><path d="M1 5 Q6 1 10 5 Q6 9 1 5Z M10 5 L13.5 2.5 L13.5 7.5Z" fill="#ffd38a" stroke="#8a5a12" strokeWidth="0.6" /><circle cx="3.6" cy="4.6" r="0.8" fill="#222" /></svg>;
-}
-export function School({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size * 1.3} height={size} viewBox="0 0 26 20" className="glyph school" aria-hidden="true">
-      <circle cx="13" cy="10" r="9.4" fill="#163f57" stroke="#7fd1c7" strokeWidth="1.2" />
-      {[[7, 7], [14, 6], [10, 13], [17, 12]].map(([x, y], i) => <path key={i} d={`M${x - 3} ${y} q3 -2 6 0 q-3 2 -6 0Z m6 0 l2 -1.5 v3Z`} fill="#bff1ea" />)}
-    </svg>
-  );
-}
+const DrawnEgg = ({ size }: { size: number }) => <svg width={size} height={size} viewBox="0 0 12 12" className="glyph egg" aria-hidden="true"><circle cx="6" cy="6" r="5.3" fill="#f49a3a" stroke="#a8480e" strokeWidth="0.9" /><circle cx="7.6" cy="4.6" r="1.5" fill="#241418" /></svg>;
+const DrawnFry = ({ size }: { size: number }) => <svg width={size * 1.4} height={size} viewBox="0 0 14 10" className="glyph fry" aria-hidden="true"><path d="M1 5 Q6 1 10 5 Q6 9 1 5Z M10 5 L13.5 2.5 L13.5 7.5Z" fill="#ffd38a" stroke="#8a5a12" strokeWidth="0.6" /><circle cx="3.6" cy="4.6" r="0.8" fill="#222" /></svg>;
+const DrawnSchool = ({ size }: { size: number }) => (
+  <svg width={size} height={size} viewBox="3 0 20 20" className="glyph school" aria-hidden="true">
+    <circle cx="13" cy="10" r="9.4" fill="#163f57" stroke="#7fd1c7" strokeWidth="1.2" />
+    {[[7, 7], [14, 6], [10, 13], [17, 12]].map(([x, y], i) => <path key={i} d={`M${x - 3} ${y} q3 -2 6 0 q-3 2 -6 0Z m6 0 l2 -1.5 v3Z`} fill="#bff1ea" />)}
+  </svg>
+);
+export const Egg = ({ size = 12 }: { size?: number }) => <Painted src="tokens/egg" className="glyph egg" w={size * 1.15} h={size * 1.15} or={<DrawnEgg size={size * 1.15} />} />;
+export const Fry = ({ size = 12 }: { size?: number }) => <Painted src="tokens/fry" className="glyph fry" w={size * 1.7} h={size * 1.1} or={<DrawnFry size={size} />} />;
+export const School = ({ size = 16 }: { size?: number }) => <Painted src="tokens/school" className="glyph school" w={size * 1.2} h={size * 1.2} or={<DrawnSchool size={size * 1.2} />} />;
 export function CardGlyph({ size = 14 }: { size?: number }) {
   return <svg width={size * 11 / 14} height={size} viewBox="0 0 11 14" className="glyph" aria-hidden="true"><rect x="1" y="1" width="9" height="12" rx="1.6" fill="#dfe9f2" stroke="#456" /><path d="M3 7q2.5-2 5 0q-2.5 2-5 0Z" fill="#3a8fb3" /></svg>;
 }
@@ -102,7 +99,7 @@ export function FishCard({ id, compact = false, dim = false, note }: { id: strin
         <CostIcons id={id} scale={compact ? 1 : 1.2} />
         <span className="fc-pts" title={`${d.pts} points`}>{d.pts}</span>
       </div>
-      <div className="fc-art"><FishArt id={id} /></div>
+      <div className="fc-art" style={homeWater(id)}><FishArt id={id} /></div>
       <div className="fc-name">{d.name}</div>
       <div className="fc-row">
         <span className="fc-zones">{d.zones.map((z) => <ZoneMark key={z} z={z} />)}</span>

@@ -99,7 +99,7 @@ function ActiveRow({ g }: { g: ActiveGame }) {
   );
 }
 
-// ---------------------------------------------------------------- art (Regolith's is rendered, see art/; the rest is drawn here)
+// ---------------------------------------------------------------- art (each game's is painted by its own scripts in art/)
 
 function HubMark() {
   return (
@@ -113,28 +113,9 @@ function HubMark() {
 }
 
 export function MiniMark({ id }: { id: GameId }) {
-  return id === 'regolith' ? (
-    <img src={`${import.meta.env.BASE_URL}art/planets/tharsis-thumb.webp`} alt="" width="36" height="36" />
-  ) : (
-    <svg viewBox="0 0 32 32" width="32" height="32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#123a52" /><path d="M2 14c5-3 9 3 14 0s9-3 14 0v16H2Z" fill="#0b2233" /><path d="M8 19c3-3 8-3 11 0-3 3-8 3-11 0Zm11 0 5-3v6Z" fill="#7fd1c7" /></svg>
-  );
+  return <img src={`${import.meta.env.BASE_URL}art/${id === 'regolith' ? 'planets/tharsis-thumb' : 'fathom/goals/sunlit'}.webp`} alt="" width="36" height="36" />;
 }
 
 function TileArt({ id }: { id: GameId }) {
-  if (id === 'regolith') return <img src={`${import.meta.env.BASE_URL}art/hero-barren.webp`} alt="" className="tile-art tile-photo" />;
-  return (
-    <svg viewBox="0 0 320 160" className="tile-art" aria-hidden="true">
-      <defs>
-        <linearGradient id="tf-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3aa6b9" /><stop offset="0.38" stopColor="#1c5f7f" /><stop offset="0.7" stopColor="#12344f" /><stop offset="1" stopColor="#070f1d" /></linearGradient>
-      </defs>
-      <rect width="320" height="160" fill="url(#tf-sea)" />
-      {[0, 1, 2, 3].map((i) => <path key={i} d={`M${-20 + i * 90} 0 L${30 + i * 90} 0 L${-40 + i * 90} 120Z`} fill="#fff" opacity="0.05" />)}
-      <path d="M40 160c4-30-6-50 2-80 4 30 10 50 4 80Zm18 0c2-24 10-40 4-62-8 20-6 40-4 62Z" fill="#2f7d4d" opacity="0.9" />
-      <g transform="translate(150 48)"><path d="M0 0c14-12 38-12 52 0-14 12-38 12-52 0Zm52 0 14-9v18Z" fill="#f2b84b" /><circle cx="10" cy="-2" r="2" fill="#132" /></g>
-      <g transform="translate(205 92) scale(-1 1)"><path d="M0 0c12-9 30-9 42 0-12 9-30 9-42 0Zm42 0 11-7v14Z" fill="#a77be0" /><circle cx="8" cy="-1.5" r="1.8" fill="#132" /></g>
-      <g transform="translate(110 128)"><path d="M0 0c18-14 52-14 70 0-18 14-52 14-70 0Zm70 0 16-10v20Z" fill="#334c6b" /><circle cx="12" cy="-2" r="2.4" fill="#7fe8ff" /><path d="M10-8q-6-14 8-20" stroke="#7fe8ff" strokeWidth="1.4" fill="none" /><circle cx="18" cy="-28" r="2.5" fill="#bff6ff" /></g>
-      {[[90, 40], [96, 50], [84, 54], [250, 60], [244, 70], [258, 72]].map(([x, y], i) => <path key={i} d={`M${x} ${y}c3-2 7-2 10 0-3 2-7 2-10 0Z`} fill="#dff3f0" opacity="0.8" />)}
-      {[[60, 30, 3], [70, 22, 2], [230, 40, 2.5]].map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="none" stroke="#dff3f0" opacity="0.6" />)}
-    </svg>
-  );
+  return <img src={`${import.meta.env.BASE_URL}art/${id === 'regolith' ? 'hero-barren' : 'fathom/menu'}.webp`} alt="" className="tile-art tile-photo" />;
 }

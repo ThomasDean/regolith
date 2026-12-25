@@ -16,15 +16,16 @@ import { NextGameButton } from '../../shell/NextGame';
 import { ForfeitDialog, forfeitText } from '../../shell/Forfeit';
 import { Dialog } from '../../ui/Dialog';
 import { PLAYER_COLORS, PLAYER_COLOR_NAMES } from '../../ui/format';
-import { FishCard, Egg, Fry, School, CardGlyph, EndGlyph } from './FishCard';
-import { FishArt } from './FishArt';
+import { FishCard, Egg, Fry, School, CardGlyph, EatGlyph, EndGlyph } from './FishCard';
 import { Ocean } from './Ocean';
 import type { SeatRow } from '../online/protocol';
 import { FathomOnlinePanel, FathomRoom, hostFathom } from './FathomOnline';
 import { CardHow, RulesGuide } from './Guide';
-import { HandDock, HandSheet } from './HandSheet';
+import { HandSheet } from './HandSheet';
+import { PhoneTable } from './phone/PhoneTable';
+import { usePhone } from '../../ui/phone/usePhone';
 import { TideRecap } from './TideRecap';
-import { GoalIcon } from './GoalArt';
+import { GoalMedal } from './GoalArt';
 import { onlineEnabled } from '../../shell/rooms';
 import { useSession } from '../../cloud';
 
@@ -96,7 +97,7 @@ function Menu() {
   };
   return (
     <div className="fathom fm-menu">
-      <div className="fm-menu-art" aria-hidden="true"><MenuArt /></div>
+      <div className="fm-menu-art" aria-hidden="true" />
       <div className="fm-panel">
         <p className="hub-back"><button type="button" className="linkish" onClick={() => navigate('/')}>← All games</button></p>
         <h1>Fathom</h1>
@@ -199,26 +200,6 @@ function HowToPlay() {
   );
 }
 
-function MenuArt() {
-  return (
-    <svg viewBox="0 0 300 520" className="fm-menu-svg">
-      <defs>
-        <linearGradient id="fm-depth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#47b5c5" /><stop offset="0.33" stopColor="#1d6c8c" /><stop offset="0.66" stopColor="#123653" /><stop offset="1" stopColor="#060c18" /></linearGradient>
-      </defs>
-      <rect width="300" height="520" rx="14" fill="url(#fm-depth)" />
-      {[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M${-10 + i * 70} 0 L${30 + i * 70} 0 L${-60 + i * 70} 200Z`} fill="#fff" opacity="0.05" />)}
-      <g transform="translate(40 60) scale(0.9)"><FishGroup id="parrotfish" /></g>
-      <g transform="translate(170 120) scale(0.8)"><FishGroup id="moorish-idol" /></g>
-      <g transform="translate(60 220)"><FishGroup id="opah" /></g>
-      <g transform="translate(150 300) scale(0.9)"><FishGroup id="hake" /></g>
-      <g transform="translate(40 400)"><FishGroup id="anglerfish" /></g>
-      <g transform="translate(160 440) scale(0.8)"><FishGroup id="dragonfish" /></g>
-      {[[70, 180], [210, 250], [120, 380], [240, 360]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={2 + (i % 3)} fill="none" stroke="#dff3f0" opacity="0.5" />)}
-    </svg>
-  );
-}
-const FishGroup = ({ id }: { id: string }) => <foreignObject width="120" height="68"><FishArt id={id} /></foreignObject>;
-
 // ---------------------------------------------------------------- the game
 
 interface Entry { s: FState; actor: number | null }
@@ -268,6 +249,7 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
   const [fresh, setFresh] = useState<number[]>([]);
   const [diving, setDiving] = useState<{ pid: number; col: number } | null>(null);
   const [showOver, setShowOver] = useState(true);
+  const phone = usePhone();
 
   useEffect(() => { if (!online) fathomSaves.save(id, s); }, [id, s, online]);
 
@@ -406,6 +388,54 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
   const shownP = s.players[shown];
   const scores = useMemo(() => s.players.map((p) => score(s, p.id).total), [s]);
 
+  // what lies over the table on any screen: questions, rules, the count at the end of a tide
+  const overlays = (
+    <>
+      {inspect && phone && <Dialog title={FISH[inspect].name} onClose={() => setInspect(null)}><div className="fm-inspect"><FishCard id={inspect} /><CardHow id={inspect} /></div></Dialog>}
+      {forfeiting && (
+        <ForfeitDialog seats={forfeitable} initial={viewer ?? forfeitable[0]?.id} onClose={() => setForfeiting(false)}
+          consequence={(pid) => forfeitText(s.players, pid, !!online || forfeitable.length === 1)}
+          onConfirm={(pid) => (online ? online.forfeit() : setHist((h) => [...h.slice(-60), { s: forfeitState(h[h.length - 1].s, pid), actor: null }]))} />
+      )}
+      {seatsOpen && online && <SeatsDialog s={s} online={online} onClose={() => setSeatsOpen(false)} />}
+      {over && showOver && <GameOver s={s} onClose={() => setShowOver(false)} />}
+      {rulesOpen && <Dialog title="How to play Fathom" wide onClose={() => setRulesOpen(false)}><RulesGuide goals={s.goals} /></Dialog>}
+      {recap && <TideRecap key={recap.key} s={recap.s} tide={recap.tide} onClose={closeRecap} />}
+    </>
+  );
+  const speed = (
+    <label className="speed">CPU speed
+      <select value={cpuSpeed} onChange={(e) => setCpuSpeed(Number(e.target.value))}>
+        <option value={1300}>Slow</option>
+        <option value={700}>Normal</option>
+        <option value={180}>Fast</option>
+      </select>
+    </label>
+  );
+
+  if (phone) {
+    return (
+      <div className="fathom fm-game">
+        <PhoneTable s={s} gameKey={gameKey} viewer={viewer} solo={!!online || humans.length === 1} myTurn={myTurn} act={act} error={error} clearError={() => setError(null)}
+          undo={online ? undefined : { can: canUndo, go: undo }} still={!!recap || over || cpuSpeed < 300} inspect={setInspect} results={over ? () => setShowOver(true) : null}
+          next={<NextGameButton current={gameKey} turnDone={turnDone} />}
+          menu={(
+            <>
+              <button type="button" className="btn" onClick={() => setRulesOpen(true)}>Rules</button>
+              {online && <span className="room-code">Game code <b>{online.code}</b></span>}
+              {online?.host && !over && <button type="button" className="btn ghost" onClick={() => setSeatsOpen(true)}>Seats</button>}
+              {!online && <NextGameButton current={gameKey} />}
+              {over && <button type="button" className="btn" onClick={() => setShowOver(true)}>Final scores</button>}
+              {forfeitable.length > 0 && <button type="button" className="btn ghost" onClick={() => setForfeiting(true)}>Forfeit</button>}
+              <button type="button" className="btn ghost" onClick={() => navigate('/fathom')}>Leave game</button>
+              {s.players.some((p) => p.cpu) && speed}
+            </>
+          )} />
+        {overlays}
+      </div>
+    );
+  }
+
   return (
     <div className="fathom fm-game">
       <header className="topbar fm-topbar">
@@ -415,13 +445,7 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
           {over ? 'Game over' : pr ? (yours ? pr.title : `${dp.name}: ${pr.title.toLowerCase()}`) : dp.cpu ? `${dp.name} is thinking…` : yours ? 'Your turn' : `${dp.name}’s turn`}
         </div>
         <div className="topbar-tools">
-          <label className="speed">CPU speed
-            <select value={cpuSpeed} onChange={(e) => setCpuSpeed(Number(e.target.value))}>
-              <option value={1300}>Slow</option>
-              <option value={700}>Normal</option>
-              <option value={180}>Fast</option>
-            </select>
-          </label>
+          {speed}
           {online ? (
             <>
               <span className="room-code" title="Friends join with this code">Game <b>{online.code}</b></span>
@@ -534,22 +558,13 @@ export function FathomGame({ id, initial, online }: { id: string; initial: FStat
           </div>
         </Dialog>
       )}
-      {forfeiting && (
-        <ForfeitDialog seats={forfeitable} initial={viewer ?? forfeitable[0]?.id} onClose={() => setForfeiting(false)}
-          consequence={(pid) => forfeitText(s.players, pid, !!online || forfeitable.length === 1)}
-          onConfirm={(pid) => (online ? online.forfeit() : setHist((h) => [...h.slice(-60), { s: forfeitState(h[h.length - 1].s, pid), actor: null }]))} />
-      )}
-      {seatsOpen && online && <SeatsDialog s={s} online={online} onClose={() => setSeatsOpen(false)} />}
-      {over && showOver && <GameOver s={s} onClose={() => setShowOver(false)} />}
+      {overlays}
       {over && !showOver && <button type="button" className="btn fm-results-btn" onClick={() => setShowOver(true)}>Final scores</button>}
-      {!over && !handOpen && <HandDock p={shownP} mine={shown === viewer} canRelease={shown === viewer && idle} onOpen={() => setHandOpen(true)} />}
       {handOpen && (
         <HandSheet p={shownP} mine={shown === viewer} canRelease={shown === viewer && idle} onClose={() => setHandOpen(false)}
           onInspect={(c) => setInspect(c)}
           onRelease={(c) => { setHandOpen(false); setPlacing(c); }} />
       )}
-      {rulesOpen && <Dialog title="How to play Fathom" wide onClose={() => setRulesOpen(false)}><RulesGuide goals={s.goals} /></Dialog>}
-      {recap && <TideRecap key={recap.key} s={recap.s} tide={recap.tide} onClose={closeRecap} />}
       <div className="fm-toasts" aria-live="polite">
         {toasts.map((t) => <div key={t.id} className="fm-toast" style={{ ['--pc' as string]: t.color }}>{t.text}</div>)}
       </div>
@@ -685,11 +700,11 @@ function Goals({ s }: { s: FState }) {
 function CurrentGoal({ s, viewer }: { s: FState; viewer: number | null }) {
   if (s.phase === 'over') return null;
   const g = s.goals[s.tide - 1];
-  if (!g) return <div className="fm-goal-pill final"><EndGlyph size={20} /><span><b>Tide {s.tide}: the last tide</b> <span className="muted">· No goal. Final scoring when it ends.</span></span></div>;
+  if (!g) return <div className="fm-goal-pill final"><GoalMedal id="final" size={40} /><span><b>Tide {s.tide}: the last tide</b> <span className="muted">· No goal. Final scoring when it ends.</span></span></div>;
   const me = viewer !== null ? s.players[viewer] : null;
   return (
     <div className="fm-goal-pill">
-      <GoalIcon id={g} size={26} />
+      <GoalMedal id={g} size={40} />
       <span className="txt"><b>Tide {s.tide} goal: {GOALS[g].name}</b> <span className="muted">· {GOALS[g].text}</span></span>
       {me && <span className="you">{me.name}: <b>{goalPoints(me, g)}</b> so far</span>}
     </div>
@@ -718,17 +733,18 @@ function GameOver({ s, onClose }: { s: FState; onClose: () => void }) {
         <button type="button" className="btn" onClick={() => navigate('/fathom')}>Back to Fathom</button>
       </>
     )}>
+      <div className="fm-over-art" aria-hidden="true" />
       <p>{s.endedBy === 'forfeit' ? `The game ended early in tide ${s.tide} after players forfeited.` : `After ${TIDES} tides,`} {w.name} finishes with {rows[0].sc.total} points.</p>
       <div className="fm-table-wrap">
-        <table className="scores">
-          <thead><tr><th>Player</th><th>Fish</th><th>Eaten</th><th><Egg /></th><th><Fry /></th><th><School /></th><th>Abilities</th><th>Goals</th><th>Total</th></tr></thead>
+        <table className="scores fm-final">
+          <thead><tr><th>Player</th><th>Total</th><th>Fish</th><th title="Eaten fish"><EatGlyph size={15} /><span className="sr-only">Eaten</span></th><th title="Eggs"><Egg size={14} /><span className="sr-only">Eggs</span></th><th title="Fry"><Fry size={13} /><span className="sr-only">Fry</span></th><th title="Schools"><School size={17} /><span className="sr-only">Schools</span></th><th title="Game end abilities"><EndGlyph size={16} /><span className="sr-only">Abilities</span></th><th>Goals</th></tr></thead>
           <tbody>
             {rows.map(({ pid, sc }) => {
               const p = s.players[pid];
               return (
                 <tr key={pid} style={{ ['--pc' as string]: p.color }}>
                   <th scope="row"><span className="swatch" />{p.name}{p.forfeited && <span className="forfeit-tag"> · forfeited</span>}</th>
-                  <td>{sc.fish}</td><td>{sc.eaten}</td><td>{sc.eggs}</td><td>{sc.fry}</td><td>{sc.schools}</td><td>{sc.abilities}</td><td>{sc.goals}</td><td><b>{sc.total}</b></td>
+                  <td><b>{sc.total}</b></td><td>{sc.fish}</td><td>{sc.eaten}</td><td>{sc.eggs}</td><td>{sc.fry}</td><td>{sc.schools}</td><td>{sc.abilities}</td><td>{sc.goals}</td>
                 </tr>
               );
             })}

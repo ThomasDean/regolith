@@ -2,7 +2,7 @@
 import { BAIT, fishDef, SITE_COLORS, SITE_NAMES, ZONE_NAMES } from '../engine/cards';
 import { BOTTOM_BONUS, MID_BONUS, top, TOP_BONUS, TWI_BONUS } from '../engine/game';
 import { COLS, ROWS, slotOf, zoneOfRow, type Effect, type FPlayer, type Zone } from '../engine/types';
-import { FishArt } from './FishArt';
+import { FishArt, fishScale } from './FishArt';
 import { Egg, EffectIcon, Fry, School, ZoneMark } from './FishCard';
 
 const ZONE_BONUS: Record<Zone, Effect[]> = { sun: TOP_BONUS, twi: TWI_BONUS, mid: MID_BONUS };
@@ -82,7 +82,7 @@ function Row({ r, p, selectable, selected, onPick, onInspect, fresh, diving }: {
         const click = can ? () => onPick?.(i) : t && t !== BAIT ? () => onInspect?.(t) : undefined;
         return (
           <button type="button" key={c} className={`slot z-${zoneOfRow(r)} ${t ? 'filled' : ''} ${can ? 'can' : ''} ${selected === i ? 'selected' : ''} ${fresh.includes(i) ? 'fresh' : ''} ${diving === c ? 'diving' : ''}`}
-            onClick={click} disabled={!click} aria-label={label} style={{ ['--site' as string]: SITE_COLORS[c] }}>
+            onClick={click} disabled={!click} aria-label={label} style={t ? { ['--k' as string]: fishScale(t) } : undefined}>
             {t && (
               <span className="slot-fish">
                 <FishArt id={t} size="mini" />
@@ -93,10 +93,10 @@ function Row({ r, p, selectable, selected, onPick, onInspect, fresh, diving }: {
               </span>
             )}
             <span className="slot-tokens">
-              {sl.egg && <Egg size={11} />}
-              {sl.fry > 0 && sl.fry <= 3 && Array.from({ length: sl.fry }, (_, k) => <Fry key={k} size={9} />)}
-              {sl.fry > 3 && <><Fry size={9} /><small>×{sl.fry}</small></>}
-              {sl.school && <School size={14} />}
+              {sl.egg && <Egg size={16} />}
+              {sl.fry > 0 && sl.fry <= 3 && Array.from({ length: sl.fry }, (_, k) => <Fry key={k} size={13} />)}
+              {sl.fry > 3 && <><Fry size={13} /><small>×{sl.fry}</small></>}
+              {sl.school && <School size={20} />}
             </span>
           </button>
         );
