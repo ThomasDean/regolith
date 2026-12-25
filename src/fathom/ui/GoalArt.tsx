@@ -3,10 +3,15 @@
 import { fishDef } from '../engine/cards';
 import { top } from '../engine/game';
 import { COLS, ROWS, slotOf, zoneOf, zoneOfRow, type FPlayer, type GoalId, type Zone } from '../engine/types';
-import { FishArt } from './FishArt';
+import { FishArt, Painted } from './FishArt';
 import { Egg, EatGlyph, Fry, School } from './FishCard';
 
 const ZONE_FILL: Record<Zone, string> = { sun: '#f2c14e', twi: '#8fb5e0', mid: '#6b6fa8' };
+
+/** A goal's medal: a brass porthole showing what it counts. `final` is the last tide's star. */
+export const GoalMedal = ({ id, size = 40 }: { id: GoalId | 'final'; size?: number }) => (
+  <Painted src={`goals/${id}`} className="goal-medal" w={size} h={size} or={id === 'final' ? <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 L9.9 5.6 L14.7 6 L11 9.1 L12.2 13.8 L8 11.3 L3.8 13.8 L5 9.1 L1.3 6 L6.1 5.6Z" fill="#f2c14e" /></svg> : <GoalIcon id={id} size={size} />} />
+);
 
 export function GoalIcon({ id, size = 22 }: { id: GoalId; size?: number }) {
   const s = { width: size, height: size, viewBox: '0 0 20 20', className: 'glyph goal-icon', 'aria-hidden': true } as const;

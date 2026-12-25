@@ -2,8 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GOALS, goalPoints, score } from '../engine/game';
 import { TIDES, type FState, type GoalId } from '../engine/types';
-import { EndGlyph } from './FishCard';
-import { GoalIcon, goalPips, PipView, unitName, type Pip } from './GoalArt';
+import { GoalIcon, GoalMedal, goalPips, PipView, unitName, type Pip } from './GoalArt';
 
 type Phase = 'intro' | 'count' | 'bonus' | 'next';
 const AUTO_CLOSE = 9000;
@@ -70,7 +69,7 @@ export function TideRecap({ s, tide, onClose }: { s: FState; tide: number; onClo
         <header className="recap-head">
           <span className="recap-kicker">End of tide {tide} of {TIDES}</span>
           <div className="recap-goal">
-            <GoalIcon id={g} size={40} />
+            <GoalMedal id={g} size={68} />
             <div><b>{def.name}</b><span>{def.text}{s.options.variable ? '; +3 to the leader' : ''}</span></div>
           </div>
         </header>
@@ -102,7 +101,7 @@ export function TideRecap({ s, tide, onClose }: { s: FState; tide: number; onClo
               <div className="next-card">
                 <span className="recap-kicker">Next up · tide {tide + 1} goal</span>
                 <div className="recap-goal">
-                  <GoalIcon id={next} size={44} />
+                  <GoalMedal id={next} size={72} />
                   <div><b>{GOALS[next].name}</b><span>{GOALS[next].text}{s.options.variable ? '; +3 to the leader' : ''}</span></div>
                 </div>
                 <div className="next-standing">
@@ -114,7 +113,7 @@ export function TideRecap({ s, tide, onClose }: { s: FState; tide: number; onClo
               <div className="next-card final">
                 <span className="recap-kicker">Next up · tide {tide + 1}</span>
                 <div className="recap-goal">
-                  <span className="final-star"><EndGlyph size={36} /></span>
+                  <GoalMedal id="final" size={72} />
                   <div><b>The last tide</b><span>No goal this time. When it ends, final scoring: fish, eaten fish, eggs, fry, schools, <i>Game end</i> abilities and goals.</span></div>
                 </div>
               </div>

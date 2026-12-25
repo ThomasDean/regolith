@@ -22,64 +22,58 @@ await shot('02-fathom-menu');
 if (!(await p.getByRole('button', { name: 'Start game' }).isDisabled())) errors.push('a game can start without a name');
 await p.locator('#fn-0').fill('Tom');
 await p.getByRole('button', { name: 'Start game' }).click();
-await p.waitForSelector('.ocean');
+await p.waitForSelector('.fp');
 await p.waitForTimeout(600);
 await shot('03-fathom-start');
 
-// play our own turns for a while: release what we can, otherwise dive; answer prompts
+// play our own turns for a while on the phone table: release what we can, otherwise dive; answer prompts
+const V = '.fp-page:not([inert]) ';
+const at = (sel) => p.locator(V + sel);
 let released = 0, dives = 0;
-for (let step = 0; step < 120; step++) {
+for (let step = 0; step < 400; step++) {
   if (await p.locator('.dialog[aria-label$="wins"]').count()) break;
   // the end-of-tide count: skip it, then continue
   if (await p.locator('.fm-recap').count()) {
     await shot('05a-fathom-tide-recap');
     await p.locator('.recap-foot .btn').click();
     await p.waitForTimeout(150);
-    continue;
+    if (await p.locator('.fm-recap').count()) await p.locator('.recap-foot .btn').click();
+    await p.waitForTimeout(200);
+    await shot('05-fathom-tide2');
+    break;
   }
-  const skip = p.locator('.fm-banner button', { hasText: 'Skip' });
-  const can = p.locator('.slot.can');
-  if (await p.locator('.dialog').count()) {
-    // recover / cycle / pay dialogs
-    const pick = p.locator('.dialog .fm-pick-cards .fm-hand-card');
-    const releaseBtn = p.locator('.dialog .btn', { hasText: /^Release at/ });
-    if (await releaseBtn.count()) { await releaseBtn.click(); continue; }
-    if (await pick.count()) { await pick.first().click(); continue; }
-    await p.keyboard.press('Escape');
-    continue;
-  }
+  // the screen follows the others' moves: go straight back
+  if (await p.locator('.fp-pane[data-play]').count()) { await at('.fp-btn.back').click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(400); continue; }
+  const skip = at('.fp-act .fp-btn:has-text("Skip")');
   if (await skip.count()) {
-    if (await can.count()) await can.first().click(); else await skip.click();
+    if (await at('.fp-slot.lit').count()) await at('.fp-slot.lit').first().click();
+    else if (await at('.fp-act .fp-mini').count()) await at('.fp-act .fp-mini').first().click();
+    else await skip.click();
     await p.waitForTimeout(80);
     continue;
   }
-  const dive = p.locator('.dive-btn');
-  if (!(await dive.count())) { await p.waitForTimeout(300); continue; }
-  // try a hand card
-  const cards = p.locator('.fm-hand-row .fm-hand-card');
-  let done = false;
-  if (step % 3 !== 2) {
-    for (let i = 0; i < (await cards.count()) && !done; i++) {
-      await cards.nth(i).click();
-      const rel = p.locator('.dialog .btn', { hasText: 'Release this fish' });
-      if (await rel.count() && await rel.isEnabled()) {
-        await rel.click();
-        await p.locator('.slot.can').first().click();
-        const payBtn = p.locator('.dialog .btn', { hasText: /^Release at/ });
-        if (await payBtn.count()) await payBtn.click();
-        released++; done = true;
-      } else await p.keyboard.press('Escape');
-    }
+  if (!(await at('button[data-dive]').count())) { await p.waitForTimeout(200); continue; }
+  if ((released + dives) % 3 !== 2 && await at('.fp-dock .fp-mini.ok').count()) {
+    await at('.fp-dock .fp-mini.ok').first().click();
+    await at('.fp-slot.lit').first().click();
+    if (released === 0) await shot('04-fathom-release');
+    await at('.fp-btn.gold:has-text("Release")').click();
+    released++;
+  } else {
+    await at('button[data-dive]').nth(released % 3).click();
+    if (dives === 0) await shot('04a-fathom-dive');
+    await at('.fp-btn.gold').click();
+    dives++;
   }
-  if (!done) { await dive.nth(step % 3).click(); dives++; }
-  if (released + dives === 3) await shot('04-fathom-midturn');
+  if (released + dives === 3) { await p.locator('.fp-goal').click(); await shot('04b-fathom-compare'); await p.locator('.fp-compare .fp-x').click(); }
   await p.waitForTimeout(150);
-  if (await p.locator('.fm-topbar .gen b').innerText() === '2' && !(await p.locator('.fm-toasts .seen').count())) { await shot('05-fathom-tide2'); break; }
 }
+if (released + dives < 6) errors.push(`only ${released + dives} turns were played`);
 console.log({ released, dives });
 
 // the hub lists the game; Regolith's game offers it as the next one
-await p.getByRole('button', { name: 'Menu' }).click();
+const menu = async (item) => { await p.locator('.fp-menu-btn').click(); await p.locator('.fp-menu').getByRole('button', { name: item }).click(); };
+await menu('Leave game');
 await p.getByRole('button', { name: '← All games' }).click();
 await p.waitForSelector('.active-list');
 await shot('06-hub-with-game');
@@ -97,7 +91,7 @@ await p.waitForSelector('.fm-game');
 await shot('08-back-in-fathom');
 
 // forfeit: one human against CPUs ends the game
-await p.getByRole('button', { name: 'Forfeit' }).click();
+await menu('Forfeit');
 await shot('09-forfeit-confirm');
 await p.locator('.dialog .btn.danger').click();
 await p.waitForSelector('.dialog[aria-label$="wins"]');

@@ -1,30 +1,13 @@
-// The whole hand at a glance: a dock pinned to the bottom of phone screens, and a sheet that shows
-// every card full size with its abilities, a releasable-only filter and sorting.
+// The whole hand at a glance on larger screens: every card full size with its abilities, a
+// releasable-only filter and sorting. (Phones have their own, see phone/Cards.tsx.)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FISH } from '../engine/cards';
 import { canAfford, whyNot } from '../engine/game';
 import type { FPlayer } from '../engine/types';
-import { FishArt } from './FishArt';
 import { FishCard } from './FishCard';
 
 type Sort = 'hand' | 'pts' | 'cost' | 'size';
 const costOf = (id: string) => { const c = FISH[id].cost; return (c.cards ?? 0) + (c.eggs ?? 0) + (c.fry ?? 0) + (c.eat ? 1 : 0); };
-
-export function HandDock({ p, mine, canRelease, onOpen }: { p: FPlayer; mine: boolean; canRelease: boolean; onOpen: () => void }) {
-  const ok = canRelease ? p.hand.filter((c) => canAfford(p, c)).length : 0;
-  return (
-    <button type="button" className="fm-hand-dock" onClick={onOpen} aria-label={`Open ${mine ? 'your' : `${p.name}'s`} hand: ${p.hand.length} cards${canRelease ? `, ${ok} can be released` : ''}`}>
-      <span className="dock-fan" aria-hidden="true">
-        {p.hand.slice(0, 6).map((c, i) => <span key={c} className={`dock-card ${canRelease && canAfford(p, c) ? 'ok' : ''}`} style={{ ['--k' as string]: i }}><FishArt id={c} size="mini" /></span>)}
-      </span>
-      <span className="dock-text">
-        <b>{mine ? 'Your hand' : `${p.name}’s hand`} · {p.hand.length}</b>
-        <span>{canRelease ? (ok ? `${ok} can be released` : 'none affordable: dive for cards') : 'tap to view all'}</span>
-      </span>
-      <span className="dock-up" aria-hidden="true">▲</span>
-    </button>
-  );
-}
 
 export function HandSheet({ p, mine, canRelease, onRelease, onInspect, onClose }: {
   p: FPlayer; mine: boolean; canRelease: boolean; onRelease: (card: string) => void; onInspect: (card: string) => void; onClose: () => void;

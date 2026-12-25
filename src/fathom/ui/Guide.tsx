@@ -8,7 +8,7 @@ import {
   CardGlyph, CostIcons, DiveGlyph, EatGlyph, EffectIcon, Egg, EndGlyph, FishCard, Fry, ReleaseGlyph, School, ZoneMark,
 } from './FishCard';
 import { FishArt } from './FishArt';
-import { GoalIcon } from './GoalArt';
+import { GoalIcon, GoalMedal } from './GoalArt';
 
 const ZONES: Zone[] = ['sun', 'twi', 'mid'];
 const ZONE_BONUS: Record<Zone, Effect[]> = { sun: TOP_BONUS, twi: TWI_BONUS, mid: MID_BONUS };
@@ -182,7 +182,7 @@ function Basics() {
         <div className="guide-choice dive">
           <div className="guide-choice-head"><DiveGlyph size={26} /><b>Dive a site</b></div>
           <ol>
-            <li>Tap <b>Dive ↓</b> over Kelp, Reef or Open Blue.</li>
+            <li>Tap <b>Dive</b> on Kelp, Reef or Open Blue.</li>
             <li>The diver swims top to bottom, collecting each zone's bonus where you have a fish.</li>
             <li>Every fish it passes gives its <DiveGlyph size={12} /> <i>Dived</i> ability.</li>
             <li>First diver to the bottom of that site this tide takes the bottom bonus.</li>
@@ -259,8 +259,8 @@ function CardsRules() {
       <div className="guide-anatomy">
         <FishCard id={SAMPLE} />
         <ol className="guide-legend">
-          <li><span className="lg-pic"><CostIcons id={SAMPLE} /></span><span><b>Cost</b> (top left): {costText(d.cost)}. <CardGlyph /> discard cards, <Egg size={10} /> spend eggs, <Fry size={9} /> spend fry, <EatGlyph /> must eat a smaller fish.</span></li>
-          <li><span className="lg-pic"><span className="fc-pts">{d.pts}</span></span><span><b>Points</b> (top right) it scores at the end if still on top.</span></li>
+          <li><span className="lg-pic"><CostIcons id={SAMPLE} /></span><span><b>Cost</b> (top right): {costText(d.cost)}. <CardGlyph /> discard cards, <Egg size={10} /> spend eggs, <Fry size={9} /> spend fry, <EatGlyph /> must eat a smaller fish.</span></li>
+          <li><span className="lg-pic"><span className="fc-pts">{d.pts}</span></span><span><b>Points</b> (top left) it scores at the end if still on top.</span></li>
           <li><span className="lg-pic"><span className="fc-zones">{d.zones.map((z) => <ZoneMark key={z} z={z} />)}</span></span><span><b>Zones</b> it can live in: <ZoneMark z="sun" /> Sunlight, <ZoneMark z="twi" /> Twilight, <ZoneMark z="mid" /> Midnight.</span></li>
           <li><span className="lg-pic">size {d.len}</span><span><b>Size</b>, 1 to 6. Bigger fish eat smaller ones.</span></li>
           <li><span className="lg-pic fc-where">Kelp only</span><span><b>Site or edge</b> limits, if any: one site, or only the top/bottom row.</span></li>
@@ -273,8 +273,8 @@ function CardsRules() {
         {ALL_EFFECTS.map((e, i) => <li key={i}><span className="lg-pic"><EffectIcon e={e} scale={1.4} /></span><span>{effectText(e)}{e.k === 'eggEach' ? ' (here: Sunlight fish)' : ''}{e.k === 'recover' ? ' (or draw if it is empty)' : ''}.</span></li>)}
         <li><span className="lg-pic"><EffectIcon e={{ k: 'draw', n: 2 }} scale={1.4} /></span><span>A small number means “this many”: draw 2 cards.</span></li>
       </ul>
-      <h4>Fish shapes</h4>
-      <p className="muted">Pictures are drawn from each fish's size, zone and tags, so a big Midnight predator looks like one.</p>
+      <h4>The fish</h4>
+      <p className="muted">Each of the 94 species is painted from its own anatomy, and bigger sizes are drawn bigger in your ocean.</p>
       <div className="guide-fishes">{['sardine', 'lionfish', 'barreleye', 'bluefin'].map((f) => <span key={f}><FishArt id={f} /><small>{FISH[f].name}</small></span>)}</div>
     </>
   );
@@ -287,11 +287,11 @@ function GoalsRules({ goals }: { goals?: GoalId[] }) {
       <p>At the end of tides 1, 2 and 3, that tide's goal scores for everyone. <b>Classic</b> games use Brood, Full rows and Schools. <b>Variable</b> games draw three of the nine below, and the leader of each tide gets <b>+3</b> more.</p>
       {goals && (
         <ol className="guide-goals this-game">
-          {goals.map((g, i) => <li key={g}><GoalIcon id={g} size={28} /><span><b>Tide {i + 1}: {GOALS[g].name}</b><br />{GOALS[g].text}.</span></li>)}
+          {goals.map((g, i) => <li key={g}><GoalMedal id={g} size={52} /><span><b>Tide {i + 1}: {GOALS[g].name}</b><br />{GOALS[g].text}.</span></li>)}
         </ol>
       )}
       <ul className="guide-goals">
-        {GOAL_IDS.map((g) => <li key={g} className={goals?.includes(g) ? 'used' : ''}><GoalIcon id={g} size={24} /><span><b>{GOALS[g].name}</b> · {GOALS[g].text}</span></li>)}
+        {GOAL_IDS.map((g) => <li key={g} className={goals?.includes(g) ? 'used' : ''}><GoalMedal id={g} size={46} /><span><b>{GOALS[g].name}</b> · {GOALS[g].text}</span></li>)}
       </ul>
       <h4>Final scoring, after tide {TIDES}</h4>
       <ul className="guide-score">
