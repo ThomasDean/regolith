@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest';
 import { createGame, applyAction } from '../src/engine/game';
 import { cpuAction } from '../src/engine/ai/cpu';
+import { leadMargin, makeCtx } from '../src/engine/ai/value';
 import { score } from '../src/engine/queries';
 import type { GameState, Level } from '../src/engine/types';
 
@@ -54,3 +55,18 @@ for (const level of ['easy', 'normal', 'hard'] as Level[]) {
     expect(animals(next)).toBeLessThanOrEqual(animals(s));
   });
 }
+
+it('remembers the score lead per position, for whichever player is asked about', () => {
+  let s = createGame([0, 1, 2].map((i) => ({ name: `P${i}`, color: '#fff', cpu: 'normal' as Level })), { seed: 77 });
+  for (let i = 0; i < 60; i++) s = applyAction(s, cpuAction(s, 'normal'));
+  const w = { lambda: 0.3, synergy: true, tempo: false };
+  const lead = (x: GameState, pid: number) => score(x, pid).total - Math.max(...x.players.filter((p) => p.id !== pid).map((p) => score(x, p.id).total));
+  const c = makeCtx(s, 0, w);
+  // the evaluator values things for rivals through copies of the same notes
+  for (const pid of [0, 1, 2, 0]) expect(leadMargin({ ...c, pid })).toBe(lead(s, pid));
+  // a different position starts afresh
+  const later = structuredClone(s);
+  later.players[1].tr += 9;
+  expect(leadMargin(makeCtx(later, 0, w))).toBe(lead(later, 0));
+  expect(leadMargin(c)).toBe(lead(s, 0));
+});

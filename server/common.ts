@@ -1,11 +1,12 @@
 // What every game's Edge Function shares: keys and database calls (service role), the
 // caller's sign-in, push delivery and the request loop. Each game's entry (edge.ts for Regolith,
 // fathom-edge.ts for Fathom) adds its own referee and store.
-import { HttpError, type Notice } from '../src/shell/referee';
+import { HttpError, SERVER, type Notice } from '../src/shell/referee';
 import type { PushKeyReply, PushKeyRequest } from '../src/online/protocol';
 import type { InviteRequest } from '../src/shell/invites';
+import { cpuTurns, type TurnRoom } from './cpuTurns';
 import { sendInvite } from './invite';
-import { sendPush, type Vapid } from './push';
+import { b64u, sendPush, type Vapid } from './push';
 
 declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Response | Promise<Response>): void };
 declare const EdgeRuntime: { waitUntil?(p: Promise<unknown>): void } | undefined;
@@ -75,17 +76,61 @@ export async function userId(req: Request): Promise<string> {
   return user.id;
 }
 
-/** Answers POSTs: `push-key` and `invite` here (the same for every game), everything else through the game's referee. */
-export function serve(handle: (body: unknown, uid: string) => Promise<unknown>) {
+// ---------------------------------------------------------------- CPU turns the server plays itself
+
+const ms = (name: string, usual: number) => Number(Deno.env.get(name)) || usual;
+const STEP_HEADER = 'x-server-step';
+/** Proves a step request came from this server: only it knows the service key, which isn't sent. */
+const stepToken = async () => b64u.enc(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`cpu-step:${SERVICE}`))));
+
+/** Which Edge Function and database schema a game has. */
+export interface Served { fn: string; schema: string }
+
+/** Whether work can go on after the answer is sent: yes on Supabase, not in the smoke tests. */
+const canWait = () => typeof EdgeRuntime !== 'undefined' && !!EdgeRuntime?.waitUntil;
+
+function serverTurns({ fn, schema }: Served) {
+  return cpuTurns({
+    version: async (room) => (await rpc<{ room: { version: number } | null } | null>('srv_load', { p_room: room }, schema))?.room?.version ?? null,
+    step: async (room, version) => {
+      const res = await fetch(`${BASE}/functions/v1/${fn}`, { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json', [STEP_HEADER]: await stepToken() }, body: JSON.stringify({ op: 'advance', room, version }) });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`step failed (${res.status}): ${text.slice(0, 200)}`);
+    },
+    background: (job) => EdgeRuntime!.waitUntil!(job),
+    wait: (t) => new Promise((done) => { setTimeout(done, t); }),
+    graceMs: ms('CPU_GRACE_MS', 20_000),
+    paceMs: ms('CPU_PACE_MS', 2_000),
+  });
+}
+
+/**
+ * Answers POSTs: `push-key` and `invite` here (the same for every game), everything else through
+ * the game's referee. With `game`, the server also plays CPU turns that no screen asks for.
+ */
+export function serve(handle: (body: unknown, uid: string) => Promise<unknown>, game?: Served) {
+  const turns = game ? serverTurns(game) : null;
   Deno.serve(async (req) => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
     if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
     try {
+      const step = req.headers.get(STEP_HEADER);
+      if (step !== null) {
+        if (!turns || step !== await stepToken()) return json({ error: 'Not allowed' }, 403);
+        const { room, version } = (await req.json()) as { room: string; version: number };
+        const after = ((await handle({ op: 'advance', room, version }, SERVER)) as { room: TurnRoom }).room;
+        // unchanged: someone's screen got there first, and their request is being watched
+        if (after.version !== version && canWait()) turns.afterStep(after);
+        return json({ version: after.version });
+      }
       const uid = await userId(req);
       const body = (await req.json()) as { op?: string } | PushKeyRequest;
       if (body && body.op === 'push-key') return json({ key: VAPID?.publicKey ?? null } satisfies PushKeyReply);
       if (body && body.op === 'invite') return json(await sendInvite(body as InviteRequest, uid, { rpc, ...(VAPID ? { notify } : {}) }));
-      return json(await handle(body, uid));
+      const out = await handle(body, uid);
+      const room = (out as { room?: TurnRoom }).room;
+      if (turns && room && canWait()) turns.afterRequest(room);
+      return json(out);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error(e);

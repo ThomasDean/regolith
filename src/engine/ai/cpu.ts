@@ -202,15 +202,16 @@ function pickCards(ctx: Ctx, offer: string[], cfg: CpuConfig, rnd: Rnd, priceEac
     const before = handValue(ctx);
     p.hand.push(id);
     p.res.mc -= priceEach;
-    ctx.drawv = undefined; ctx.mcv = undefined;
+    ctx.drawv = undefined; ctx.mcv = undefined; ctx.totals = [];
     const after = handValue(ctx);
     p.hand.pop();
     p.res.mc += priceEach;
-    ctx.drawv = undefined; ctx.mcv = undefined;
+    ctx.drawv = undefined; ctx.mcv = undefined; ctx.totals = [];
     if (after - before - priceEach * mcv > cfg.researchMargin + gauss(rnd) * cfg.noise * 0.5) {
       keep.push(id);
       p.hand.push(id); // later picks see the cards already kept
       p.res.mc -= priceEach;
+      ctx.totals = [];
     }
   }
   p.hand.splice(p.hand.length - keep.length, keep.length);

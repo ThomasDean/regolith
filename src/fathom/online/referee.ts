@@ -9,7 +9,7 @@
 import { applyActionMut, createGame, decider, forfeitMut } from '../engine/game';
 import { cpuAction } from '../engine/cpu';
 import type { FAction, FState, Level } from '../engine/types';
-import { HttpError, type Notice } from '../../shell/referee';
+import { HttpError, SERVER, type Notice } from '../../shell/referee';
 import { HIDDEN, type FPlayReply, type FPlayRequest, type FRoomRow, type SeatRow } from './protocol';
 
 export { HttpError, type Notice };
@@ -93,7 +93,7 @@ async function loadRoom(store: FStore, id: string, uid: string): Promise<FLoaded
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, 'Unknown game');
   const got = await store.load(id);
   if (!got || !got.room) throw new HttpError(404, 'That game no longer exists');
-  if (!got.room.members.includes(uid) && seatOf(got.room, uid) < 0) throw new HttpError(403, 'You are not in this game');
+  if (uid !== SERVER && !got.room.members.includes(uid) && seatOf(got.room, uid) < 0) throw new HttpError(403, 'You are not in this game');
   return got;
 }
 
