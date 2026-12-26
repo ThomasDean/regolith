@@ -5,11 +5,9 @@ import { InviteList } from './InvitePanels';
 import { PushToggle } from './PushToggle';
 import { useLocation } from './route';
 import { onlineEnabled } from '../online/client';
-import { nextGame, useActiveGames, type ActiveGame } from './active';
+import { localStoreOf, nextGame, useActiveGames, type ActiveGame } from './active';
 import { GAME_INFO, GAME_LIST, type GameId } from './gameInfo';
 import { navigate } from './route';
-import { regolithSaves } from '../ui/saves';
-import { fathomSaves } from '../fathom/saves';
 import { Swimmers } from '../fathom/ui/Swimmers';
 
 const ago = (ms: number) => {
@@ -57,7 +55,7 @@ export function Home() {
           </ul>
         )}
         {onlineEnabled && session === null && (
-          <p className="muted small-print">Online games show up here once you’ve signed in or joined one as a guest (in Regolith’s menu).</p>
+          <p className="muted small-print">Online games show up here once you’ve signed in or joined one as a guest (in any game’s menu).</p>
         )}
         {onlineEnabled && session === null && <SignIn />}
         {session && <PushToggle quiet />}
@@ -73,7 +71,7 @@ export function Home() {
               </button>
               <div className="tile-body">
                 <h3>{g.name}</h3>
-                <p className="tile-kind">Plays like {g.kind}</p>
+                <p className="tile-kind">{g.kind}</p>
                 <p>{g.blurb}</p>
                 <p className="tile-meta muted">{g.players} players · {g.minutes} min · {g.online ? 'hotseat or online' : 'hotseat'} · CPU opponents</p>
                 <button type="button" className="btn" onClick={() => navigate(g.path)}>Play {g.name}</button>
@@ -104,7 +102,7 @@ function ActiveRow({ g }: { g: ActiveGame }) {
   const remove = g.kind === 'local' ? () => {
     if (!confirm(`Delete this ${info.name} game from this device?`)) return;
     const id = new URLSearchParams(g.href.split('?')[1]).get('local')!;
-    (g.game === 'regolith' ? regolithSaves : fathomSaves).remove(id);
+    localStoreOf(g.game).remove(id);
   } : null;
   return (
     <li className={`active-row game-${g.game}`} data-yours={g.yourMove ? 'yes' : undefined}>
@@ -134,11 +132,22 @@ function HubMark() {
   );
 }
 
+/** The kit games' pictures: the wide menu scene for the tile, and a small mark for the list. */
+const KIT_ART: Partial<Record<GameId, { tile: string; mark: string }>> = {
+  leadlight: { tile: 'art/leadlight/hero.webp', mark: 'art/leadlight/shard-rose.webp' },
+  hedgerow: { tile: 'art/hedgerow/menu.webp', mark: 'art/hedgerow/birds/robin.webp' },
+  causeway: { tile: 'art/causeway/hero.webp', mark: 'art/causeway/hero.webp' },
+};
+
 export function MiniMark({ id }: { id: GameId }) {
+  const kit = KIT_ART[id];
+  if (kit) return <img className="kit-mark" src={`${import.meta.env.BASE_URL}${kit.mark}`} alt="" width="36" height="36" />;
   return <img src={`${import.meta.env.BASE_URL}art/${id === 'regolith' ? 'planets/tharsis-thumb' : 'fathom/goals/sunlit'}.webp`} alt="" width="36" height="36" />;
 }
 
 function TileArt({ id }: { id: GameId }) {
+  const kit = KIT_ART[id];
+  if (kit) return <img src={`${import.meta.env.BASE_URL}${kit.tile}`} alt="" className="tile-art tile-wide" loading="lazy" />;
   return (
     <span className="tile-scene">
       <img src={`${import.meta.env.BASE_URL}art/${id === 'regolith' ? 'hero-barren' : 'fathom/menu'}.webp`} alt="" className="tile-art tile-photo" />

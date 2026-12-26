@@ -1,0 +1,117 @@
+/* Leadlight's artwork: what the components in this folder need, and the game's palette.
+   Everything is scoped under .leadlight. */
+
+/* ---------- palette ----------
+   Night in the workshop: soot-dark slate with a little green in the blue, and molten light.
+   --k-*   the shared frame's tokens (src/kit/ui/kit.css reads them)
+   --ll-*  extras for this game: the glass as flat light, chalk, lead, fire and wood */
+.leadlight {
+  --k-bg: #0d1518;          /* the bench at night */
+  --k-panel: #162226;       /* slate sheets and bars */
+  --k-raise: #203036;       /* rows and buttons that sit on a panel */
+  --k-line: #3b5058;        /* lead: hairlines and outlines */
+  --k-text: #f2ead9;        /* lamplit plaster, 15.4:1 on --k-bg */
+  --k-muted: #a3b4b5;       /* chalk dust, 7.6:1 on --k-panel */
+  --k-accent: #f6a42a;      /* molten amber: the one thing to press */
+  --k-on-accent: #241202;   /* 8.8:1 on the accent */
+  --k-warn: #ff9d7e;        /* hot iron: errors and losses */
+  --k-round: 12px;
+  /* carved capitals: Optima's flared strokes come from cut stone; Candara and Marcellus-like serifs stand in elsewhere */
+  --k-display: Optima, 'Optima Nova', Candara, 'Gill Sans Nova', 'Noto Serif Display', Palatino, 'Palatino Linotype', serif;
+
+  --ll-amber: #ffbe3b; --ll-rose: #ff5f80; --ll-cobalt: #2466e6; --ll-moss: #549223; --ll-violet: #7d2fc4; --ll-clear: #d3e0db;
+  --ll-chalk: #cfdcd6; --ll-lead: #59686e; --ll-fire: #ff7a1c; --ll-soot: #070c0e;
+}
+
+/* ---------- glass ---------- */
+.leadlight .ll-shard { display: inline-block; flex: none; overflow: visible; vertical-align: middle; }
+.leadlight .ll-shard[data-dim] { opacity: 0.38; }
+.leadlight .ll-mark { display: inline-block; flex: none; overflow: visible; vertical-align: middle; }
+
+/* ---------- the window ---------- */
+.leadlight .ll-window { display: block; aspect-ratio: 1; overflow: visible; }
+.leadlight .ll-window:not(.mini) { height: auto; }
+.leadlight .ll-weight { fill: #c9d8d2; opacity: 0.62; transition: opacity 0.2s; }
+.leadlight .ll-window[data-choosing] .ll-weight { opacity: 0.26; }
+.leadlight .ll-window[data-choosing] [data-can] .ll-weight { fill: #ffd68a; opacity: 1; }
+.leadlight .ll-spill { opacity: 0.30; }
+.leadlight .ll-halos { opacity: 0.50; }
+.leadlight .ll-bloom { opacity: 0.20; mix-blend-mode: screen; pointer-events: none; }
+.leadlight .ll-field { fill: none; stroke-linejoin: round; animation: ll-fade 0.4s ease-out; }
+.leadlight .ll-can { fill: rgb(246 164 42 / 0.10); stroke: #f6a42a; stroke-width: 7; stroke-linejoin: round; }
+.leadlight .ll-chalk { fill: none; stroke: #e8f1ec; stroke-width: 7; stroke-dasharray: 26 14; stroke-linecap: round; }
+.leadlight .ll-trying-edge { fill: none; stroke: #fff4d6; stroke-width: 9; stroke-linejoin: round; }
+.leadlight .ll-joint-ringed { fill: none; stroke: #fff4d6; stroke-width: 8; }
+.leadlight .ll-hit { fill: transparent; cursor: pointer; outline: none; }
+.leadlight .ll-hit:focus-visible { stroke: #fff; stroke-width: 10; }
+
+.leadlight .ll-glass, .leadlight .ll-lift, .leadlight .ll-sweep, .leadlight .ll-joint-mark, .leadlight .ll-joint-ring, .leadlight .ll-joint-flare, .leadlight .ll-joint-hint { transform-box: fill-box; transform-origin: center; }
+.leadlight .ll-glass[data-fresh] { animation: ll-lay 0.36s cubic-bezier(0.3, 0.9, 0.4, 1.12) both; }
+.leadlight .ll-halos [data-fresh], .leadlight .ll-bloom [data-fresh] { animation: ll-fade 0.5s 0.26s ease-out both; }
+.leadlight .ll-sweep { opacity: 0; animation: ll-sweep 0.5s 0.24s ease-in-out both; }
+.leadlight .ll-lift { animation: ll-lift 0.24s cubic-bezier(0.2, 0.8, 0.3, 1.3) both; transform: scale(1.07); }
+.leadlight .ll-joint-hint { animation: ll-hint 0.7s ease-in-out 5 alternate both; }
+.leadlight .ll-joint[data-hint] .ll-joint-mark { opacity: 0.95; }
+.leadlight .ll-joint[data-ignite] .ll-joint-mark { animation: ll-ignite 0.5s 0.34s cubic-bezier(0.25, 1.5, 0.5, 1) both; }
+.leadlight .ll-joint[data-ignite][data-kind='prism'] .ll-joint-mark { animation-name: ll-refract; }
+.leadlight .ll-joint[data-ignite][data-kind='dull'] .ll-joint-mark { animation: ll-set 0.36s 0.3s ease-out both; }
+.leadlight .ll-joint-ring { opacity: 0; animation: ll-ring 0.6s 0.4s ease-out both; }
+.leadlight .ll-joint-flare { opacity: 0; animation: ll-flare 0.62s 0.38s ease-out both; }
+.leadlight [data-kind='prism'] > .ll-joint-flare { animation-name: ll-disperse; }
+
+/* ---------- pictures behind things, each with a plain colour under it while it loads ---------- */
+.leadlight .ll-hero { background: radial-gradient(circle at 38% 36%, #6a4a6e, #17161f 42%, #0c1013); }
+.leadlight .ll-backdrop { position: absolute; inset: 0; z-index: -1; background: var(--k-bg); pointer-events: none; }
+.leadlight .ll-backdrop img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.leadlight .ll-kiln::before, .leadlight .ll-bin::before { content: ''; position: absolute; }
+.leadlight .ll-kiln::before { inset: 5% 5% 4%; border-radius: 50% 50% 0 0 / 78% 78% 0 0; background: #2b1510; }
+.leadlight .ll-bin::before { inset: 3%; background: #22160e; }
+
+/* ---------- kilns and the offcuts bin ---------- */
+.leadlight .ll-kiln { position: relative; container-type: inline-size; aspect-ratio: 372 / 270; }
+.leadlight .ll-kiln > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.leadlight .ll-kiln-lit { transition: opacity 0.7s ease-in; }
+.leadlight .ll-kiln[data-empty] .ll-kiln-lit { opacity: 0; }
+.leadlight .ll-heap { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.leadlight .ll-heap > div { display: flex; justify-content: center; }
+.leadlight .ll-pick { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.leadlight button.ll-pick { cursor: pointer; }
+.leadlight .ll-pick:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 10px; }
+.leadlight .ll-heap .ll-pick { flex: 1 1 0; min-width: 0; height: 36.2cqw; padding-bottom: 2.2cqw; align-items: flex-end; }
+.leadlight .ll-heap > div:only-child .ll-pick { height: 72cqw; padding-bottom: 8cqw; }
+.leadlight .ll-heap > div:first-child:not(:only-child) .ll-pick { flex: 0 1 40%; }
+.leadlight .ll-heap-glass { position: relative; flex: none; margin: 0 -10cqw; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1.3), opacity 0.2s; }
+.leadlight .ll-heap-glass b { position: absolute; right: -3px; bottom: -3px; min-width: 17px; height: 17px; border-radius: 9px; background: #0a1114; color: #fff3da; font: 700 12px/17px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 1px rgb(255 243 218 / 0.35); }
+.leadlight .ll-kiln[data-picked] .ll-heap-glass { opacity: 0.36; }
+.leadlight .ll-kiln[data-picked] [data-on] .ll-heap-glass { opacity: 1; transform: translateY(-9%) scale(1.14); filter: drop-shadow(0 0 5px rgb(255 226 160 / 0.9)); }
+.leadlight .ll-bin { position: relative; }
+.leadlight .ll-bin > img { position: relative; display: block; width: 100%; height: auto; }
+.leadlight .ll-bin > div { position: absolute; display: grid; grid-template: 1fr 1fr / repeat(3, 1fr); inset: 7.1% 5.36%; }
+.leadlight .ll-bin.row > div { grid-template: 1fr / repeat(6, 1fr); inset: 13.3% 2.83%; }
+.leadlight .ll-bin .ll-shard { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1.3); }
+.leadlight .ll-bin [data-on] .ll-shard { transform: scale(1.16); filter: drop-shadow(0 0 5px rgb(255 226 160 / 0.9)); }
+
+/* ---------- seals ---------- */
+.leadlight .ll-seal { display: inline-block; flex: none; vertical-align: middle; overflow: visible; }
+.leadlight .ll-seal-gold { opacity: 0; transition: opacity 0.6s; }
+.leadlight .ll-seal-deep { fill: #0b1215; stroke: #0b1215; opacity: 0.85; }
+.leadlight .ll-seal-edge { fill: #9fb1b6; stroke: #9fb1b6; opacity: 0.5; }
+.leadlight .ll-seal-face { fill: #c3d0d2; stroke: #c3d0d2; }
+.leadlight .ll-seal[data-lit] .ll-seal-gold { opacity: 1; }
+.leadlight .ll-seal[data-lit] .ll-seal-deep { fill: #3a1500; stroke: #3a1500; }
+.leadlight .ll-seal[data-lit] .ll-seal-edge { fill: #ff8a1e; stroke: #ff8a1e; opacity: 0.8; }
+.leadlight .ll-seal[data-lit] .ll-seal-face { fill: #fff3c8; stroke: #fff3c8; }
+
+@keyframes ll-fade { from { opacity: 0; } }
+@keyframes ll-lay { from { opacity: 0; transform: scale(1.32) rotate(-7deg); } 60% { opacity: 1; } }
+@keyframes ll-lift { from { transform: scale(0.9); opacity: 0.3; } }
+@keyframes ll-sweep { from { opacity: 1; transform: translateX(-160px) skewX(-18deg); } to { opacity: 1; transform: translateX(160px) skewX(-18deg); } }
+@keyframes ll-hint { from { opacity: 0.45; } to { opacity: 1; } }
+@keyframes ll-ignite { from { opacity: 0; transform: scale(0.1); } }
+@keyframes ll-refract { from { opacity: 0; transform: scale(0.2) rotate(-120deg); } }
+@keyframes ll-set { from { opacity: 0; transform: scale(1.7); } }
+@keyframes ll-ring { from { opacity: 0; transform: scale(0.3); } 15% { opacity: 0.95; } to { opacity: 0; transform: scale(2.1); } }
+@keyframes ll-flare { from { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; } to { opacity: 0; transform: scale(2.7) rotate(30deg); } }
+@keyframes ll-disperse { from { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; } to { opacity: 0; transform: scale(2.5) rotate(60deg); } }
+
+@media (prefers-reduced-motion: reduce) { .leadlight [class*='ll-'], .leadlight [data-fresh] { animation: none !important; transition: none !important; } }

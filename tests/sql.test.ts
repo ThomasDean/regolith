@@ -284,3 +284,39 @@ describe('custom card libraries in the database', () => {
     await expect(as(HOST, `select regolith.put_card_library('[1]'::jsonb)`)).rejects.toThrow(/Bad card library/);
   });
 });
+
+describe.each(['leadlight', 'hedgerow', 'causeway'])('%s rooms in the database', (g) => {
+  const two = JSON.stringify([{ kind: 'human', name: 'Tom', color: '#e4574a' }, { kind: 'open', name: '', color: '#4a9fe4' }]);
+  let room = '', code = '';
+
+  it('opens for a signed-in player, keeps plain settings only, and stays private', async () => {
+    await expect(as(null, `select ${g}.create_room($1::jsonb, '{}'::jsonb)`, [two])).rejects.toThrow(/permission denied/);
+    const [{ r }] = await as<{ r: { id: string; code: string } }>(HOST, `select ${g}.create_room($1::jsonb, '{"weather":true,"nested":{"a":1},"long":"${'x'.repeat(80)}"}'::jsonb) as r`, [two]);
+    ({ id: room, code } = r);
+    const [row] = await as<{ settings: unknown }>(HOST, `select settings from ${g}.rooms where id = $1`, [room]);
+    expect(row.settings).toEqual({ weather: true });
+    expect(await as(STRANGER, `select id from ${g}.rooms where id = $1`, [room])).toHaveLength(0);
+    await expect(as(HOST, `select * from ${g}.room_states`)).rejects.toThrow(/permission denied/);
+    await expect(as(HOST, `select ${g}.srv_load($1)`, [room])).rejects.toThrow(/permission denied/);
+    await expect(as(HOST, `update ${g}.rooms set status = 'over' where id = $1`, [room])).rejects.toThrow(/permission denied/);
+  });
+
+  it('lets a friend in by code, saves only from the version it knows, and counts toward the badge', async () => {
+    const waits = async (u: string) => (await asService<{ n: number }>(`select regolith.turns_waiting($1) as n`, [u]))[0].n;
+    const before = await waits(FRIEND);
+    const [j] = await as<{ id: string }>(FRIEND, `select ${g}.join_room($1, 'Ann') as id`, [code.toLowerCase()]);
+    expect(j.id).toBe(room);
+    const [{ v }] = await asService<{ v: number }>(`select (${g}.srv_load($1) -> 'room' ->> 'version')::int as v`, [room]);
+    const save = (at: number) => asService<{ n: number | null }>(`select ${g}.srv_save($1, $2, '{"phase":"play"}'::jsonb, '[]'::jsonb, 'playing', 'play', 2, 1, '[1]'::jsonb, null) as n`, [room, at]);
+    expect((await save(v))[0].n).toBe(v + 1);
+    expect((await save(v))[0].n).toBeNull();
+    expect(await waits(FRIEND)).toBe(before + 1);
+    const [{ round }] = await as<{ round: number }>(FRIEND, `select round from ${g}.rooms where id = $1`, [room]);
+    expect(round).toBe(2);
+  });
+
+  it('never shares a code with another game', async () => {
+    const [{ taken }] = (await db.query<{ taken: boolean }>(`select regolith.code_taken($1) as taken`, [code])).rows;
+    expect(taken).toBe(true);
+  });
+});

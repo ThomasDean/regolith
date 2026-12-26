@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     // Network first so a new deploy shows up at once. The app's pages (the hub and every game's
     // path, with or without ?join= and the like) all share one offline shell, kept under the root.
-    const isApp = url.pathname === '/' || /^\/(regolith|fathom)(\/|$)/.test(url.pathname);
+    const isApp = url.pathname === '/' || /^\/(regolith|fathom|leadlight|hedgerow|causeway)(\/|$)/.test(url.pathname);
     event.respondWith(
       fetch(req)
         .then((res) => {
