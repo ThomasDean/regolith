@@ -1,6 +1,9 @@
 // The hub: every game you have going (yours to move first), and the games you can start.
-import { useEffect } from 'react';
-import { useSession } from '../cloud';
+import { useEffect, useState } from 'react';
+import { signInWithGoogle, useSession } from '../cloud';
+import { InviteList } from './InvitePanels';
+import { PushToggle } from './PushToggle';
+import { useLocation } from './route';
 import { onlineEnabled } from '../online/client';
 import { localStoreOf, nextGame, useActiveGames, type ActiveGame } from './active';
 import { GAME_INFO, GAME_LIST, type GameId } from './gameInfo';
@@ -16,6 +19,7 @@ const ago = (ms: number) => {
 };
 
 export function Home() {
+  const { params } = useLocation();
   const session = useSession();
   const { games, loaded } = useActiveGames(session?.user.id);
   const next = nextGame(games, null);
@@ -31,6 +35,8 @@ export function Home() {
           <p className="lede">Pass-and-play at one table, or online with friends. CPU opponents fill any empty seat.</p>
         </div>
       </header>
+
+      <InviteList asked={params.get('invite')} mark={(id) => <MiniMark id={id} />} />
 
       <section className="hub-section" aria-labelledby="yours-h">
         <div className="hub-section-head">
@@ -51,6 +57,8 @@ export function Home() {
         {onlineEnabled && session === null && (
           <p className="muted small-print">Online games show up here once you’ve signed in or joined one as a guest (in any game’s menu).</p>
         )}
+        {onlineEnabled && session === null && <SignIn />}
+        {session && <PushToggle quiet />}
       </section>
 
       <section className="hub-section" aria-labelledby="start-h">
@@ -73,6 +81,19 @@ export function Home() {
         </div>
       </section>
     </div>
+  );
+}
+
+function SignIn() {
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <>
+      <div className="cloud-row">
+        <button type="button" className="btn small ghost" onClick={() => { signInWithGoogle().catch((e) => setErr((e as Error).message)); }}>Sign in with Google</button>
+        <span className="muted small-print">so friends can invite you</span>
+      </div>
+      {err && <p className="warn">{err}</p>}
+    </>
   );
 }
 

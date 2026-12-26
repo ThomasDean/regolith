@@ -88,11 +88,18 @@ The menu's **Host online** button opens a game from the player list: the first s
 
 ### Setting it up (once)
 
-1. **Database:** run `supabase/migrations/20261019000000_regolith_online_rooms.sql`, then `20261101000000_regolith_room_settings.sql` (map and milestone/award choice) `20261102120000_regolith_room_expansions.sql` (expansions) and `20261126000000_regolith_custom_cards.sql` (custom cards in rooms, and each player's card library) on the Breakthrough Music dev project (SQL editor, or ask Claude to apply it). It adds `regolith.rooms` (members can read their own rooms; realtime is on) and `regolith.room_states` (server only), plus the lobby functions.
+1. **Database:** run `supabase/migrations/20261019000000_regolith_online_rooms.sql`, then `20261101000000_regolith_room_settings.sql` (map and milestone/award choice) `20261102120000_regolith_room_expansions.sql` (expansions) `20261126000000_regolith_custom_cards.sql` (custom cards in rooms, and each player's card library) and `20261225220000_regolith_invites.sql` (invitations; needs the push and Fathom migrations first) on the Breakthrough Music dev project (SQL editor, or ask Claude to apply it). It adds `regolith.rooms` (members can read their own rooms; realtime is on) and `regolith.room_states` (server only), plus the lobby functions.
 2. **Edge Function:** either add a `SUPABASE_ACCESS_TOKEN` repository secret (supabase.com → Account → Access Tokens) so `.github/workflows/deploy-edge.yml` deploys on every engine change, or run `npx supabase login` then `npm run deploy:edge` locally. It deploys with JWT verification off because it checks the caller's sign-in itself.
 3. **Guests:** Authentication → Sign In / Providers → turn on **Allow anonymous sign-ins**. Without it, everyone has to sign in with Google first.
 
 Tests: `tests/online.test.ts` plays whole online games through the referee from redacted views; `tests/sql.test.ts` runs the migrations in PGlite and checks the lobby functions and permissions; `node scripts/edge-smoke.mjs` plays a game through the built bundle; `node scripts/edge-push-smoke.mjs` checks that bundle sends a push to the right player's devices; `node scripts/online-sim-check.mjs` clicks through `#online-sim` in a browser. `node scripts/online-turn-check.mjs http://localhost:5173/regolith` plays the simulation with a slow referee (`?lag=180` delays every reply) and fails if "Your turn" pops up for anyone but the player whose turn has just come.
+
+**Invitations.** In a lobby, the host can invite people straight from the **Invite players** panel: one tap for anyone they've played with before, or a Gmail address for anyone else. The invited player sees it under **Invitations** on the home page and as a card over any other page (at once through realtime, or within 45 seconds), and devices with alerts on get a push that opens it. **Join** takes an open seat; **Decline** tells the host. Someone who hasn't signed in here yet finds the invitation waiting when they first sign in with that Google account. The code and link still work for everyone, guests included.
+
+- Only Google accounts can invite or be invited. The server never lists its players: a host sees names of people they've played with, and nobody sees an address they didn't type.
+- An invitation goes away when the game starts, fills up or closes. A declined one can't be sent again; a cancelled one can, three times in all, and a host can send 30 a day.
+- The database half is `supabase/migrations/20261225220000_regolith_invites.sql`, shared by every game (`regolith.srv_invite` checks who may invite whom). The `invite` request (`server/invite.ts`) records it and sends the push, and any game's Edge Function answers it. In the app it's `src/shell/invites.ts` and `InvitePanels.tsx`. A new game needs its schema in `regolith.room_games()` and `<InvitePlayers game=… room={row} />` in its lobby, for the host.
+- `tests/invites.test.ts` covers the database and the push; `npm run build:edge && npx tsx scripts/invite-check.ts <outdir>` plays the whole flow with two players in a browser, against the real migrations and Edge Function bundles.
 
 **Names.** `src/shell/playerName.ts` decides the name both games offer: signed in, the one the account last played under (kept in its user metadata as `player_name`), else its Google first name; signed out, the one this device last used. "You" isn't allowed as a name, since rivals would read it as themselves.
 
@@ -103,11 +110,11 @@ Regolith is an installable app (PWA): it works offline for hotseat games, opens 
 **On iPhone or iPad (iOS 16.4 or later):**
 1. Open the site in Safari, tap **Share**, then **Add to Home Screen**. Web push on iOS only works from the installed app, not from a Safari tab.
 2. Open Regolith from the Home Screen and sign in again. The installed app keeps its own storage, so it doesn't share Safari's sign-in or guest session.
-3. In **Play online**, tap **Alert me on this device when it's my move** and allow notifications.
+3. On the home page or in **Play online**, tap **Alert me when it's my move or I'm invited** and allow notifications.
 
 Android and desktop Chrome work the same way, with or without installing.
 
-What triggers a push: the game starts and you must choose a corporation; a research round opens; it becomes your turn; the game ends. You are never notified about your own move. The badge is the number of games waiting on you, set by the server with each push and recounted whenever the app opens or you finish a move. Each game has one notification, which a newer one replaces.
+What triggers a push: the game starts and you must choose a corporation; a research round opens; it becomes your turn; the game ends; someone invites you to a game. You are never notified about your own move. The badge is the number of games waiting on you, set by the server with each push and recounted whenever the app opens or you finish a move. Each game has one notification, which a newer one replaces.
 
 Limits to know about: iOS requires every push to show a notification, so there are no silent updates; a Focus mode or notification setting on the phone can still hold them back; removing the app from the Home Screen drops the subscription (the server forgets it on the next push).
 

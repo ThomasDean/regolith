@@ -88,3 +88,30 @@
 /* every game's top bar: tools wrap rather than run off a phone screen */
 .topbar-tools { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 @media (max-width: 560px) { .topbar-tools { margin-left: 0; gap: 6px; } .topbar-tools .btn { padding: 6px 10px; } }
+
+/* ---------- invitations ---------- */
+.inv-row[data-yours] { background: var(--panel-2); }
+.inv-gone { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* over a game: at the top, clear of the hand and buttons at the bottom of a phone screen */
+.inv-popup {
+  position: fixed; z-index: 80; top: calc(env(safe-area-inset-top) + 10px); left: 50%; width: min(380px, calc(100vw - 20px)); translate: -50% 0;
+  background: #2f4062; color: #ece5d8; border-radius: var(--radius-m); padding: 12px 14px; display: grid; gap: 4px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55); border-left: 4px solid var(--gold); animation: inv-in 0.35s ease-out;
+}
+.inv-popup p { margin: 0; }
+.inv-popup .muted { font-size: 0.85rem; color: #b9c2d3; }
+.inv-popup .btn, .inv .btn, .inv-row .btn { min-height: 40px; padding-inline: 14px; }
+@keyframes inv-in { from { transform: translateY(-18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .inv-popup { animation: none; } }
+.inv { display: grid; gap: 8px; justify-items: start; }
+.inv > p { margin: 0; }
+.lobby .inv h2 { margin-bottom: 0; }
+.inv-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: 100%; }
+.inv-people li { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border-radius: var(--radius-s); padding: 6px 6px 6px 12px; min-height: 52px; }
+.inv-people li > .muted:last-child { padding-right: 8px; }
+.inv-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.inv-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; width: 100%; }
+.inv-form label { grid-column: 1 / -1; font-size: 0.85rem; color: var(--muted); }
+/* 16px, or an iPhone zooms the page in when it's tapped */
+.inv-form input { min-width: 0; font-size: 16px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 6px 10px; }
+.inv-note { color: #a9dcae; }

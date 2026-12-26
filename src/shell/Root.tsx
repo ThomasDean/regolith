@@ -3,6 +3,8 @@ import { lazy, Suspense, useCallback } from 'react';
 import { useSession } from '../cloud';
 import { usePwa } from '../pwa';
 import { Home } from './Home';
+import { InvitePopup } from './InvitePanels';
+import { useInviteFeed } from './invites';
 import { navigate, useLocation } from './route';
 
 const RegolithApp = lazy(() => import('../ui/App').then((m) => ({ default: m.App })));
@@ -19,6 +21,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 export function Root() {
   const { path } = useLocation();
   const session = useSession();
+  useInviteFeed(session);
   // a tapped "your move" notification opens its game, wherever you are
   const openUrl = useCallback((href: string) => {
     try {
@@ -32,8 +35,12 @@ export function Root() {
   const kit = (Object.keys(KIT_APPS) as (keyof typeof KIT_APPS)[]).find((id) => under(path, `/${id}`));
   const KitApp = kit && KIT_APPS[kit];
   return (
+    <>
     <Suspense fallback={<div className="loading-screen" role="status"><span>Loading…</span></div>}>
       {KitApp ? <KitApp /> : under(path, '/regolith') ? <RegolithApp /> : under(path, '/fathom') ? <FathomApp /> : <Home />}
     </Suspense>
+    {/* the hub lists them itself */}
+    {path !== '/' && <InvitePopup />}
+    </>
   );
 }
