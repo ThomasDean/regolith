@@ -8,6 +8,9 @@ export class HttpError extends Error {
   }
 }
 
+/** The caller when the server plays a CPU turn by itself. Players' ids are UUIDs, so it's nobody's. */
+export const SERVER = 'server';
+
 /** Something worth a push notification, for the players listed (user ids). */
 export interface Notice {
   room: string;

@@ -14,4 +14,4 @@ const store: FStore = {
   }, 'fathom'),
 };
 
-serve((body, uid) => handle(body as FPlayRequest, uid, store));
+serve((body, uid) => handle(body as FPlayRequest, uid, store), { fn: 'fathom-play', schema: 'fathom' });

@@ -49,8 +49,27 @@ export async function fakeSupabase(users: FakeUser[], files: (name: string) => b
     try { return (await db.query<T>(sql, params)).rows; } finally { await db.exec('reset role'); }
   });
 
+  /** Calls a database function the way PostgREST does: arguments by name, cast to the declared types. */
+  async function rpc(schema: string, fn: string, args: Record<string, unknown>, who: string | null | 'service'): Promise<unknown> {
+    const { rows: [f] } = await inTurn(() => db.query<{ names: string[]; types: string[]; void: boolean }>(
+      `select p.proargnames as names, array(select t::regtype::text from unnest(p.proargtypes::oid[]) t) as types, p.prorettype = 'void'::regtype as void
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1 and p.proname = $2`, [schema, fn]));
+    if (!f) throw new Error(`no function ${schema}.${fn}`);
+    const names = Object.keys(args);
+    const type = (n: string) => f.types[f.names.indexOf(n)] ?? 'text';
+    const values = names.map((n) => {
+      const v = args[n], t = type(n);
+      if (v === null || v === undefined) return null;
+      return t.endsWith('[]') ? `{${(v as unknown[]).join(',')}}` : t === 'jsonb' ? JSON.stringify(v) : String(v);
+    });
+    const call = `${schema}.${fn}(${names.map((n, i) => `${n} => $${i + 1}::text::${type(n)}`).join(', ')})`;
+    const sql = `select ${f.void ? call : `to_jsonb(${call})`} as r`;
+    const [row] = await (who === 'service' ? withRole<{ r: unknown }>('service_role', null, sql, values) : withRole<{ r: unknown }>(who ? 'authenticated' : 'anon', who, sql, values));
+    return f.void ? null : row.r;
+  }
+
   return {
-    db, addUser, migrate,
+    db, addUser, migrate, rpc,
     /** runs SQL as a signed-in player (null: nobody) */
     as: <T = Record<string, unknown>>(uid: string | null, sql: string, params: unknown[] = []) => withRole<T>(uid ? 'authenticated' : 'anon', uid, sql, params),
     /** runs SQL as the server */

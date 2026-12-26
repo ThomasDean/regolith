@@ -68,19 +68,6 @@ const jwt = (sub: string) => ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({ su
 const subOf = (h: string | undefined) => { try { return (JSON.parse(Buffer.from(h!.split('.')[1], 'base64url').toString()) as { sub: string }).sub; } catch { return null; } };
 const user = (id: string) => ({ id, aud: 'authenticated', role: 'authenticated', email: google[id].email, is_anonymous: false, app_metadata: { provider: 'google' }, user_metadata: { full_name: google[id].name }, created_at: '2026-01-01T00:00:00Z' });
 
-/** Calls a database function the way PostgREST does: arguments by name, cast to the declared types. */
-async function callRpc(schema: string, fn: string, args: Record<string, unknown>, who: string | null, service: boolean) {
-  const { rows } = await s.db.query<{ n: string; t: string }>(`select unnest(p.proargnames) as n, unnest(p.proargtypes::oid[])::regtype::text as t from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace where ns.nspname = $1 and p.proname = $2`, [schema, fn]);
-  const names = Object.keys(args);
-  const cast = names.map((n, i) => `${n} => $${i + 1}::text::${rows.find((r) => r.n === n)?.t ?? 'text'}`);
-  const values = names.map((n) => { const v = args[n], t = rows.find((r) => r.n === n)?.t ?? ''; return v === null ? null : t.endsWith('[]') ? `{${(v as string[]).join(',')}}` : typeof v === 'object' || t === 'jsonb' ? JSON.stringify(v) : String(v); });
-  const sql = `select to_jsonb(${schema}.${fn}(${cast.join(', ')})) as r`;
-  const vsql = sql.replace(/to_jsonb\((.*)\) as r$/, '$1 as r');
-  const isVoid = (await s.db.query<{ v: boolean }>(`select prorettype = 'void'::regtype as v from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace where ns.nspname = $1 and p.proname = $2`, [schema, fn])).rows[0]?.v;
-  const got = service ? await s.asService<{ r: unknown }>(isVoid ? vsql : sql, values) : await s.as<{ r: unknown }>(who, isVoid ? vsql : sql, values);
-  return isVoid ? null : got[0].r;
-}
-
 const readBody = async (req: IncomingMessage) => { const parts: Buffer[] = []; for await (const c of req) parts.push(c as Buffer); return Buffer.concat(parts).toString(); };
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
 const send = (res: ServerResponse, status: number, body: unknown) => { res.writeHead(status, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
@@ -100,7 +87,7 @@ const api = createServer(async (req, res) => {
     if (url.pathname === '/auth/v1/user') { if (who) send(res, 200, user(who)); else send(res, 401, {}); return; }
     const schema = String(req.headers['content-profile'] ?? req.headers['accept-profile'] ?? 'public');
     const rpc = /^\/rest\/v1\/rpc\/(\w+)$/.exec(url.pathname)?.[1];
-    if (rpc) { send(res, 200, await callRpc(schema, rpc, body ? JSON.parse(body) as Record<string, unknown> : {}, who, service)); return; }
+    if (rpc) { send(res, 200, await s.rpc(schema, rpc, body ? JSON.parse(body) as Record<string, unknown> : {}, service ? 'service' : who)); return; }
     if (url.pathname === '/rest/v1/rooms') {
       const id = url.searchParams.get('id')?.replace('eq.', '');
       send(res, 200, await s.as(who, `select * from ${schema}.rooms ${id ? 'where id = $1' : ''} order by updated_at desc limit 30`, id ? [id] : [])); return;

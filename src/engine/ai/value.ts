@@ -93,6 +93,7 @@ export interface Ctx {
   w: Weights;
   mcv?: number; // cached M€ value
   drawv?: number; // cached card-draw value
+  totals: number[]; // each player's score, worked out once per position and shared by copies of this
   /** valuing a card for later: resource targets still in hand count (at a discount) */
   future?: boolean;
 }
@@ -106,7 +107,7 @@ export function clockOf(s: GameState): Clock {
 
 export function makeCtx(s: GameState, pid: number, w: Weights, clock: Clock = clockOf(s)): Ctx {
   const { G, last } = clock;
-  return { s, pid, G, last, vp: 5 + 5 * (1 - Math.min(G, 10) / 10), w };
+  return { s, pid, G, last, vp: 5 + 5 * (1 - Math.min(G, 10) / 10), w, totals: [] };
 }
 
 // ---------------- pool statistics ----------------
@@ -168,9 +169,10 @@ function raiseValue(c: Ctx, param: 'temp' | 'oxy' | 'ocean' | 'venus'): number {
 }
 
 export function leadMargin(c: Ctx): number {
-  const mine = score(c.s, c.pid).total;
-  const best = Math.max(...c.s.players.filter((p) => p.id !== c.pid).map((p) => score(c.s, p.id).total));
-  return mine - best;
+  if (!c.totals.length) for (const p of c.s.players) c.totals.push(score(c.s, p.id).total);
+  let best = -Infinity;
+  c.s.players.forEach((p, i) => { if (p.id !== c.pid) best = Math.max(best, c.totals[i]); });
+  return c.totals[c.s.players.findIndex((p) => p.id === c.pid)] - best;
 }
 
 function usesSteel(c: Ctx) {

@@ -1,8 +1,8 @@
 // The referee for online games. It owns the full game state and is the only thing that ever
 // applies actions to it: it checks the caller holds the seat that must decide, runs the rules
 // engine, plays CPU seats one decision at a time (clients ask for each step so CPU moves are
-// paced and animated like in hotseat play), and hands each player a view with everyone
-// else's hidden cards removed.
+// paced and animated like in hotseat play; server/cpuTurns.ts asks when no client does), and
+// hands each player a view with everyone else's hidden cards removed.
 //
 // It is pure TypeScript with the storage behind an interface, so the same code runs in the
 // Supabase Edge Function (server/edge.ts) and in the tests with an in-memory store.
@@ -15,7 +15,7 @@ import { decider } from '../engine/moves';
 import { HIDDEN, type PlayReply, type PlayRequest, type RoomRow, type SeatRow } from './protocol';
 import { BOARD_IDS, type BoardId } from '../engine/board';
 import { availability, maDef } from '../engine/ma';
-import { HttpError, type Notice } from '../shell/referee';
+import { HttpError, SERVER, type Notice } from '../shell/referee';
 
 export { HttpError, type Notice };
 
@@ -137,7 +137,7 @@ async function loadRoom(store: Store, id: string, uid: string): Promise<Loaded> 
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, 'Unknown game');
   const got = await store.load(id);
   if (!got || !got.room) throw new HttpError(404, 'That game no longer exists');
-  if (!got.room.members.includes(uid) && seatOf(got.room, uid) < 0) throw new HttpError(403, 'You are not in this game');
+  if (uid !== SERVER && !got.room.members.includes(uid) && seatOf(got.room, uid) < 0) throw new HttpError(403, 'You are not in this game');
   got.pending ??= {};
   return got;
 }

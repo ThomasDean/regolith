@@ -17,4 +17,4 @@ const store: Store = {
   }),
 };
 
-serve((body, uid) => handle(body as PlayRequest, uid, store));
+serve((body, uid) => handle(body as PlayRequest, uid, store), { fn: 'regolith-play', schema: 'regolith' });
