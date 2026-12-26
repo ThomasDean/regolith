@@ -31,10 +31,10 @@ export function useSession(): Session | null | undefined {
 
 const here = () => `${window.location.origin}${window.location.pathname}`;
 
-/** Where to come back to after Google: this page, keeping ?join=CODE but not old auth params. */
+/** Where to come back to after Google: this page, keeping ?join=CODE, ?room= and ?invite= but not old auth params. */
 function returnUrl(): string {
   const q = new URLSearchParams(window.location.search);
-  for (const k of [...q.keys()]) if (k !== 'join') q.delete(k);
+  for (const k of [...q.keys()]) if (!['join', 'room', 'invite'].includes(k)) q.delete(k);
   const qs = q.toString();
   return `${here()}${qs ? `?${qs}` : ''}`;
 }

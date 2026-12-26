@@ -6,6 +6,7 @@ import { onlineEnabled, signInGuest } from '../../shell/rooms';
 import { roomWaitsOn } from '../../shell/rooms';
 import { navigate } from '../../shell/route';
 import { cleanName, isYou, NAME_MAX, nameYou, nameYouSeats, rememberName, useNameField } from '../../shell/playerName';
+import { InvitePlayers } from '../../shell/InvitePanels';
 import { PushToggle } from '../../shell/PushToggle';
 import { refreshBadge } from '../../pwa';
 import { PLAYER_COLORS } from '../../ui/format';
@@ -161,6 +162,7 @@ function Lobby({ row, uid }: { row: FRoomRow; uid: string }) {
           <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
           <button type="button" className="btn small" onClick={copy}>{copied ? 'Copied' : 'Copy invite link'}</button>
         </div>
+        {host && <InvitePlayers game="fathom" room={row} />}
 
         <h2>Seats</h2>
         <ol className="online-seats">
@@ -202,7 +204,7 @@ function Lobby({ row, uid }: { row: FRoomRow; uid: string }) {
           <button type="button" className="btn ghost" disabled={busy} onClick={leave}>{host ? 'Close game' : 'Leave'}</button>
           <button type="button" className="btn ghost" onClick={() => navigate('/fathom')}>Menu</button>
         </div>
-        {host && open > 0 && <p className="muted">Send the code or link to your friends, or switch empty seats to CPUs.</p>}
+        {host && open > 0 && <p className="muted">Invite friends above, send them the code or link, or switch empty seats to CPUs.</p>}
         {err && <p className="warn" role="alert">{err}</p>}
       </div>
     </div>
