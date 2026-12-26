@@ -9,6 +9,7 @@ import { signInWithGoogle, useSession } from '../../cloud';
 import { refreshBadge } from '../../pwa';
 import { onlineEnabled, roomWaitsOn, signInGuest } from '../../shell/rooms';
 import { cleanName, isYou, NAME_MAX, nameYou, nameYouSeats, rememberName, useNameField } from '../../shell/playerName';
+import { InvitePlayers } from '../../shell/InvitePanels';
 import { PushToggle } from '../../shell/PushToggle';
 import { navigate } from '../../shell/route';
 import { PLAYER_COLORS } from '../../ui/format';
@@ -126,7 +127,8 @@ function Lobby<S extends BaseState, A extends BaseAction, O extends object>({ ui
       <div className="kg-panel">
         <p className="kg-note">Online game of {ui.engine.name}</p>
         <h1 className="kg-code" aria-label={`Game code ${row.code.split('').join(' ')}`}>{row.code}</h1>
-        <button type="button" className="kg-btn" onClick={share}>{copied ? 'Link copied' : 'Invite friends'}</button>
+        <button type="button" className="kg-btn" onClick={share}>{copied ? 'Link copied' : 'Share invite link'}</button>
+        {mine && <InvitePlayers game={ui.id} room={row} />}
         <h2>Seats</h2>
         <ol className="kg-seats">
           {row.seats.map((x, i) => (

@@ -50,6 +50,16 @@
 .kg-join { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em auto; gap: 8px; }
 .kg-join .code, .kg-code { letter-spacing: 0.14em; text-transform: uppercase; }
 
+/* the site's invite panel, in this game's colours */
+.kg .inv { --panel-2: var(--k-panel); --line: var(--k-line); --muted: var(--k-muted); margin-top: 26px; }
+.kg .inv h2 { margin: 0; }
+.kg .inv .btn { min-height: 44px; border: 0; border-radius: 10px; background: var(--k-accent); color: var(--k-on-accent); font: 600 0.92rem/1.2 var(--k-display); }
+.kg .inv .btn.ghost { background: none; color: var(--k-text); box-shadow: inset 0 0 0 1.5px var(--k-line); }
+.kg .inv .btn:disabled { opacity: 0.4; }
+.kg .inv .muted, .kg .inv .linkish { color: var(--k-muted); }
+.kg .inv .warn { color: var(--k-warn); }
+.kg .inv-note { color: var(--k-text); font-weight: 700; }
+
 /* ---------- the game frame: one fixed screen, the table gets everything under the bar ---------- */
 .kg-game { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
 .kg-bar { display: flex; align-items: center; gap: 8px; padding: calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left)); background: var(--k-panel); }
